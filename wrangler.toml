@@ -1,0 +1,4 @@
+name = "six-yards-worker"
+main = "worker/index.js"
+compatibility_date = "2026-12-01"
+# No account_id, zone_id or routes here. Add routes later, via the dashboard or after the owner agrees.
