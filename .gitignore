@@ -6,3 +6,4 @@ dist
 .astro
 test-results
 playwright-report
+design-*.png
