@@ -1,4 +1,3 @@
-/// <reference path="../.astro/types.d.ts" />
 declare module "cloudflare:workers" {
   import type { Db } from "@sy/db";
   interface R2Like {
