@@ -3,7 +3,7 @@
 Static "Coming soon" page (`public/`) plus a minimal Worker (`worker/`, `/health` only). Private repo. No secrets, IDs or tokens here.
 
 ## Edit
-Change `public/index.html` or `public/style.css`. Preview: `cd public && python3 -m http.server 8000`.
+Change `public/index.html` or `public/style.css`. Preview with the Worker and headers: `npm ci && npm run dev` (http://localhost:8787). Brand master files live in `brand/` (not served).
 
 ## Deploy
 Cloudflare Workers (static assets) is connected to this repo: production branch `main`, deploys on push. `wrangler.toml` serves `public/` and answers `/health`.

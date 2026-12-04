@@ -1,6 +1,7 @@
 name = "yards-website"
 main = "worker/index.js"
-compatibility_date = "2026-12-01"
+compatibility_date = "2026-11-15"
+send_metrics = false
 # No account_id, zone_id or routes here. Domains are attached in the Cloudflare dashboard.
 
 [assets]
