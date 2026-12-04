@@ -1,0 +1,16 @@
+---
+import { env } from "cloudflare:workers";
+import Base from "../layouts/Base.astro";
+import ComingSoon from "../components/ComingSoon.astro";
+
+const launched = env.LAUNCHED === "true";
+---
+{launched ? (
+  <Base title="Six Yards by Shraddha — Handcrafted sarees in Singapore" description="One-of-one handcrafted sarees in Singapore. Free shipping. Pay by PayNow.">
+    <main><h1>Six Yards by Shraddha</h1><p>Shop coming in Step 1.</p></main>
+  </Base>
+) : (
+  <Base title="Six Yards by Shraddha — Coming soon" description="Six Yards by Shraddha: handcrafted sarees in Singapore. Our website is coming soon.">
+    <ComingSoon />
+  </Base>
+)}

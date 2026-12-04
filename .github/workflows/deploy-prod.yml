@@ -1,0 +1,31 @@
+name: deploy-prod
+# Manual only. Production never deploys on push.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type DEPLOY to deploy production
+        required: true
+env:
+  ASTRO_TELEMETRY_DISABLED: "1"
+permissions:
+  contents: read
+jobs:
+  deploy:
+    if: ${{ github.event.inputs.confirm == 'DEPLOY' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build -w @sy/storefront
+        env: { CLOUDFLARE_ENV: production }
+      - run: npx wrangler deploy
+        working-directory: apps/storefront
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -1,0 +1,18 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // Staging by default. Production is a separate env deployed only by manual workflow.
+  "name": "sy-storefront-staging",
+  "main": "./src/worker.ts",
+  "compatibility_date": "2026-11-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "send_metrics": false,
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true },
+  "observability": { "enabled": true },
+  "vars": { "LAUNCHED": "true", "ENVIRONMENT": "staging" },
+  "env": {
+    "production": {
+      "name": "sy-storefront-prod",
+      "vars": { "LAUNCHED": "false", "ENVIRONMENT": "production" }
+    }
+  }
+}

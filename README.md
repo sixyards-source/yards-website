@@ -1,5 +1,9 @@
 # Six Yards by Shraddha — website
 
+Monorepo: `apps/storefront` (shop, Astro on Workers), `packages/shared` (money, pricing, states, policy, PayNow), `public/` + `worker/` (the live Coming soon page). See `docs/ARCHITECTURE.md`, `PROGRESS.md`, `SECURITY.md`, `DECISIONS.md`.
+
+Checks: `npm ci && npm run check`. Storefront locally: `npm run build -w @sy/storefront && cd apps/storefront && npx wrangler dev`.
+
 Static "Coming soon" page (`public/`) plus a minimal Worker (`worker/`, `/health` only). Private repo. No secrets, IDs or tokens here.
 
 ## Edit
