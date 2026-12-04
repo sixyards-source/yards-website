@@ -1,0 +1,57 @@
+---
+import Admin from "../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { getBlock, setBlock, publishPolicy, currentPolicy, type Banner, type InstagramBlock, type PolicySlug } from "@sy/db";
+import { guard, allowed, form } from "../lib/guard.ts";
+const g = guard(Astro, "content.write"); if (g) return g;
+let error: string | null = null;
+const safeLink = (s: string) => (s === "" || /^\/[a-z0-9/?=&_-]*$/i.test(s) ? s : null);
+const igUrl = (s: string) => /^https:\/\/www\.instagram\.com\/(p|reel)\/[A-Za-z0-9_-]{5,40}\/?$/.test(s);
+if (Astro.request.method === "POST") {
+  const f = await form(Astro.request);
+  const actor = Astro.locals.staff.id;
+  if (f.intent === "banner") {
+    const link = safeLink((f.link ?? "").trim());
+    if (link === null) error = "Banner link must be a page on this site, like /shop?occasion=Wedding.";
+    else { await setBlock(env.DB, actor, "banner", { text: (f.text ?? "").slice(0, 140), link, active: f.active === "1" }); return Astro.redirect("/content?ok=saved", 303); }
+  } else if (f.intent === "instagram") {
+    const posts = [0, 1, 2, 3].map((i) => ({ url: (f[`url${i}`] ?? "").trim(), caption: (f[`cap${i}`] ?? "").slice(0, 200), sareeSlug: (f[`slug${i}`] ?? "").trim().toLowerCase() }))
+      .filter((p) => p.url);
+    if (posts.some((p) => !igUrl(p.url) || (p.sareeSlug && !/^[a-z0-9-]{1,80}$/.test(p.sareeSlug)))) error = "Use links like https://www.instagram.com/p/… and valid saree web addresses.";
+    else { await setBlock(env.DB, actor, "instagram", { posts }); return Astro.redirect("/content?ok=saved", 303); }
+  } else if (f.intent === "policy" && allowed(Astro, "settings.write")) {
+    const slug = f.slug as PolicySlug;
+    if (["privacy", "terms", "shipping-returns"].includes(slug) && (f.body ?? "").trim().length > 20) { await publishPolicy(env.DB, actor, slug, f.body ?? ""); return Astro.redirect("/content?ok=published", 303); }
+    error = "Choose a policy and write at least a few lines.";
+  }
+}
+const [banner, ig, privacy, terms, ship] = await Promise.all([getBlock<Banner>(env.DB, "banner"), getBlock<InstagramBlock>(env.DB, "instagram"),
+  currentPolicy(env.DB, "privacy"), currentPolicy(env.DB, "terms"), currentPolicy(env.DB, "shipping-returns")]);
+const policies = { privacy, terms, "shipping-returns": ship };
+---
+<Admin title="Content" error={error}>
+  <form method="post" class="card"><h2>Announcement banner</h2><input type="hidden" name="intent" value="banner" />
+    <label for="text">Text</label><input id="text" name="text" maxlength="140" value={banner?.text ?? ""} />
+    <label for="link">Link <span class="hint">a page on this site, optional</span></label><input id="link" name="link" maxlength="200" value={banner?.link ?? ""} />
+    <label class="check"><input type="checkbox" name="active" value="1" checked={banner?.active} /> Show on the site</label>
+    <div class="actions"><button class="btn" type="submit">Save banner</button></div></form>
+
+  <form method="post" class="card"><h2>Instagram feature</h2><p class="small muted">Shows up to 4 of your posts as links (no Instagram scripts or tracking on the site).</p>
+    <input type="hidden" name="intent" value="instagram" />
+    {[0, 1, 2, 3].map((i) => (
+      <div class="row">
+        <div><label for={`url${i}`}>Post link {i + 1}</label><input id={`url${i}`} name={`url${i}`} type="url" value={ig?.posts[i]?.url ?? ""} /></div>
+        <div><label for={`cap${i}`}>Caption</label><input id={`cap${i}`} name={`cap${i}`} maxlength="200" value={ig?.posts[i]?.caption ?? ""} /></div>
+        <div><label for={`slug${i}`}>Saree web address <span class="hint">optional</span></label><input id={`slug${i}`} name={`slug${i}`} value={ig?.posts[i]?.sareeSlug ?? ""} /></div>
+      </div>
+    ))}
+    <div class="actions"><button class="btn" type="submit">Save</button></div></form>
+
+  {allowed(Astro, "settings.write") && (Object.entries(policies) as [PolicySlug, typeof privacy][]).map(([slug, p]) => (
+    <form method="post" class="card"><h2>Policy: {slug} {p && <span class="small muted">(version {p.version})</span>}</h2>
+      <input type="hidden" name="intent" value="policy" /><input type="hidden" name="slug" value={slug} />
+      <label for={`b-${slug}`}>Text <span class="hint">plain text; blank lines start new paragraphs</span></label>
+      <textarea id={`b-${slug}`} name="body" rows="10" maxlength="20000">{p?.body ?? ""}</textarea>
+      <div class="actions"><button class="btn" type="submit" data-confirm="Publish a new version? Old versions are kept.">Publish new version</button></div></form>
+  ))}
+</Admin>

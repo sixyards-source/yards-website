@@ -1,0 +1,30 @@
+---
+import Admin from "../../layouts/Admin.astro";
+import SareeForm from "../../components/SareeForm.astro";
+import { env } from "cloudflare:workers";
+import { createSaree, listAttributes } from "@sy/db";
+import { guard, form, errText } from "../../lib/guard.ts";
+import { parseSareeForm } from "../../lib/forms.ts";
+const g = guard(Astro, "inventory.write"); if (g) return g;
+let values: Record<string, string> = {};
+let errors: Record<string, string> = {};
+let error: string | null = null;
+if (Astro.request.method === "POST") {
+  values = await form(Astro.request);
+  const p = parseSareeForm(values);
+  if (p.ok) {
+    try {
+      const id = await createSaree(env.DB, Astro.locals.staff.id, p.data);
+      return Astro.redirect(`/inventory/${id}?ok=created`, 303);
+    } catch (e) { error = errText(e); }
+  } else { errors = p.errors; error = "Please fix the highlighted fields."; }
+}
+const attrs = await listAttributes(env.DB);
+---
+<Admin title="Add a saree" error={error}>
+  <form method="post" class="card">
+    <SareeForm values={values} errors={errors} attrs={attrs} />
+    <p class="muted small">New pieces start as drafts. Add photos, then publish.</p>
+    <div class="actions"><button class="btn" type="submit">Save draft</button><a class="btn outline" href="/inventory">Cancel</a></div>
+  </form>
+</Admin>

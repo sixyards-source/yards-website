@@ -1,0 +1,35 @@
+---
+import type { listAttributes } from "@sy/db";
+interface Props { values: Record<string, string | number | null | undefined>; errors: Record<string, string>; attrs: Awaited<ReturnType<typeof listAttributes>> }
+const { values, errors, attrs } = Astro.props;
+const v = (k: string) => (values[k] ?? "") as string | number;
+const opts = (kind: string) => attrs.filter((a) => a.kind === kind).map((a) => a.value);
+const selects = [
+  ["type", "Type", "type", true], ["fabric", "Fabric", "fabric", true], ["bodyColour", "Body colour", "body_colour", true],
+  ["borderColour", "Border colour", "border_colour", false], ["design", "Design", "design", false], ["occasion", "Occasion", "occasion", false],
+  ["zari", "Zari", "zari", false], ["blouse", "Blouse", "blouse", false], ["weave", "Weave", "weave", false], ["origin", "Origin", "origin", false],
+] as const;
+---
+<div class="row">
+  <div><label for="sku">SKU <span class="hint">e.g. SY-123</span></label><input id="sku" name="sku" value={v("sku")} required maxlength="20" aria-describedby={errors.sku ? "e-sku" : undefined} />{errors.sku && <p class="field-error" id="e-sku">{errors.sku}</p>}</div>
+  <div><label for="priceSGD">Price (S$)</label><input id="priceSGD" name="priceSGD" inputmode="decimal" value={v("priceSGD")} required aria-describedby={errors.priceCents ? "e-price" : undefined} />{errors.priceCents && <p class="field-error" id="e-price">{errors.priceCents}</p>}</div>
+  <div><label for="location">Where is it now?</label><select id="location" name="location"><option value="SG" selected={v("location") !== "IN"}>Singapore (can be bought)</option><option value="IN" selected={v("location") === "IN"}>India (enquiry only)</option></select></div>
+</div>
+<label for="title">Title</label><input id="title" name="title" value={v("title")} required maxlength="120" />{errors.title && <p class="field-error">{errors.title}</p>}
+<label for="story">Description <span class="hint">in the owner's own words</span></label><textarea id="story" name="story" maxlength="2000">{v("story")}</textarea>
+<div class="row">
+  {selects.map(([name, label, kind, req]) => (
+    <div>
+      <label for={name}>{label}</label>
+      <select id={name} name={name} required={req}>
+        {!req && <option value="">—</option>}
+        {opts(kind).map((o) => <option selected={v(name) === o}>{o}</option>)}
+      </select>
+      {errors[name] && <p class="field-error">{errors[name]}</p>}
+    </div>
+  ))}
+  <div><label for="lengthCm">Length (cm)</label><input id="lengthCm" name="lengthCm" inputmode="numeric" value={v("lengthCm") || 630} /></div>
+  <div><label for="weightG">Weight (g)</label><input id="weightG" name="weightG" inputmode="numeric" value={v("weightG") ?? ""} /></div>
+</div>
+<label for="slug">Web address <span class="hint">optional; made from the title if empty</span></label><input id="slug" name="slug" value={v("slug")} maxlength="80" />
+{errors.slug && <p class="field-error">{errors.slug}</p>}

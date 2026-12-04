@@ -1,0 +1,150 @@
+---
+import Admin from "../../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { adminOrder, confirmPayment, rejectPayment, extendHold, setFulfilment, editAddress, refund, reverseOrder, decideReturn, receiveReturn } from "@sy/db";
+import { formatSGD, cents, parseSGD, addressInput, refundInput, fieldErrors, ORDER_TRANSITIONS } from "@sy/shared";
+import { guard, allowed, form, errText, dmy, mask } from "../../lib/guard.ts";
+const g = guard(Astro, "orders.read"); if (g) return g;
+const id = Astro.params.id ?? "";
+const actor = Astro.locals.staff.id;
+let error: string | null = null;
+const back = (ok: string) => Astro.redirect(`/orders/${id}?ok=${ok}`, 303);
+
+if (Astro.request.method === "POST") {
+  const f = await form(Astro.request);
+  try {
+    const intent = f.intent ?? "";
+    if (intent === "confirm" || intent === "reject") {
+      const r = guard(Astro, "payments.confirm"); if (r) return r;
+      if (intent === "confirm") { await confirmPayment(env.DB, actor, id, { reference: (f.reference ?? "").slice(0, 60), reason: (f.reason ?? "").slice(0, 200) }); return back("paid"); }
+      await rejectPayment(env.DB, actor, id, (f.reason ?? "").slice(0, 200)); return back("rejected");
+    }
+    if (intent === "extend") { const r = guard(Astro, "orders.write"); if (r) return r; await extendHold(env.DB, actor, id, Number(f.minutes)); return back("extended"); }
+    if (["packed", "shipped", "delivered", "completed"].includes(intent)) {
+      const r = guard(Astro, "shipping.write"); if (r) return r;
+      await setFulfilment(env.DB, actor, id, intent as "packed", { courier: f.courier ?? "", trackingUrl: (f.trackingUrl ?? "").trim() });
+      return back("status");
+    }
+    if (intent === "address") {
+      const r = guard(Astro, "orders.write"); if (r) return r;
+      const p = addressInput.safeParse({ line1: f.line1, line2: f.line2 ?? "", postalCode: f.postalCode });
+      if (!p.success) error = Object.values(fieldErrors(p.error)).join(" ");
+      else { await editAddress(env.DB, actor, id, p.data); return back("saved"); }
+    }
+    if (intent === "refund") {
+      const r = guard(Astro, "refunds.write"); if (r) return r;
+      let amountCents = NaN; try { amountCents = parseSGD(f.amountSGD ?? ""); } catch { /* invalid */ }
+      const p = refundInput.safeParse({ amountCents, reference: f.reference ?? "", reason: f.reason ?? "", kind: f.kind });
+      if (!p.success) error = Object.values(fieldErrors(p.error)).join(" ");
+      else { await refund(env.DB, actor, id, p.data); return back("refunded"); }
+    }
+    if (intent === "reverse") { const r = guard(Astro, "reversals.write"); if (r) return r; await reverseOrder(env.DB, actor, id, (f.reason ?? "").slice(0, 200)); return back("reversed"); }
+    if (intent === "return-approve" || intent === "return-decline") { const r = guard(Astro, "orders.write"); if (r) return r; await decideReturn(env.DB, actor, id, intent === "return-approve"); return back("status"); }
+    if (intent === "return-receive") { const r = guard(Astro, "orders.write"); if (r) return r; await receiveReturn(env.DB, actor, id); return back("status"); }
+  } catch (e) { error = errText(e); }
+}
+
+const o = await adminOrder(env.DB, id);
+if (!o) return new Response("Not found", { status: 404 });
+const pii = allowed(Astro, "customers.pii.read");
+const money = (n: number) => formatSGD(cents(Math.abs(n)));
+const paid = o.payments.filter((p) => p.kind === "payment").reduce((a, p) => a + p.amountCents, 0);
+const refunded = o.payments.filter((p) => p.kind === "refund").reduce((a, p) => a + p.amountCents, 0);
+const next = ORDER_TRANSITIONS[o.status];
+const phone = String(o.contactPhone ?? "");
+const wa = pii ? `https://wa.me/65${phone}?${new URLSearchParams({ text: `Hi, this is Six Yards about your order #${o.number}.` })}` : null;
+---
+<Admin title={`Order #${o.number}`} error={error}>
+  <p class="actions"><span class:list={["badge", o.status]}>{o.status}</span><span class="muted small">{o.source} · placed {dmy(String(o.createdAt))}</span>
+    <a class="btn outline" href={`/orders/${id}/slip`}>Packing slip</a>{o.invoices.length > 0 && <a class="btn outline" href={`/orders/${id}/invoice`}>Invoice</a>}</p>
+
+  {o.status === "pending_payment" && allowed(Astro, "payments.confirm") && (
+    <div class="card">
+      <h2>Payment</h2>
+      <p>Check your bank app for <strong>{money(o.totalCents)}</strong> with reference <strong class="mono">{o.payReference}</strong>. Pay by {dmy(String(o.payExpiresAt))}.
+        {o.customerSaysPaidAt && <><br /><strong>The customer says they paid at {dmy(String(o.customerSaysPaidAt))}.</strong></>}</p>
+      <form method="post">
+        <div class="row">
+          <div><label for="reference">Bank reference <span class="hint">optional</span></label><input id="reference" name="reference" maxlength="60" /></div>
+          <div><label for="reason">Note</label><input id="reason" name="reason" maxlength="200" placeholder="e.g. Seen in DBS app 14:05" /></div>
+        </div>
+        <div class="actions">
+          <button class="btn" type="submit" name="intent" value="confirm" data-confirm={`Confirm ${money(o.totalCents)} received? This marks the pieces sold.`}>Payment received</button>
+          <button class="btn danger" type="submit" name="intent" value="reject" data-confirm="Cancel this order and release the pieces?">Not received, cancel</button>
+        </div>
+      </form>
+      {allowed(Astro, "orders.write") && <form method="post" class="actions"><input type="hidden" name="intent" value="extend" />
+        <label class="visually-hidden" for="minutes">Extend by</label>
+        <select id="minutes" name="minutes" class="narrow"><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select>
+        <button class="btn outline" type="submit">Extend hold</button></form>}
+    </div>
+  )}
+
+  <div class="card">
+    <h2>Items</h2>
+    <div class="table-wrap"><table><thead><tr><th>SKU</th><th>Title</th><th>Price</th></tr></thead>
+      <tbody>{o.items.map((i) => <tr><td><a href={`/inventory/${i.sareeId}`}>{i.sku}</a></td><td>{i.title}</td><td>{money(i.priceCents)}</td></tr>)}</tbody></table></div>
+    <p>Subtotal {money(Number(o.subtotalCents))} · Shipping {money(Number(o.shippingCents))} · <strong>Total {money(o.totalCents)}</strong></p>
+    <p class="small">Paid {money(paid)} · Refunded {money(refunded)}</p>
+  </div>
+
+  <div class="card">
+    <h2>Customer and delivery</h2>
+    <p>{pii ? o.contactName : mask(String(o.contactName))} · {pii ? phone : mask(phone)} {wa && <a href={wa}>WhatsApp</a>}</p>
+    {o.delivery === "ship" ? <p>{pii ? <>{o.line1}<br />{o.line2 && <>{o.line2}<br /></>}Singapore {o.postalCode}</> : "Address hidden for your role."}</p> : <p>Self-collection</p>}
+    {o.note && <p class="muted">Note: {o.note}</p>}
+    {o.courier && <p>Courier: {o.courier} {o.trackingUrl && <a href={String(o.trackingUrl)} rel="noopener noreferrer">Tracking</a>}</p>}
+    {pii && allowed(Astro, "orders.write") && o.delivery === "ship" && ["pending_payment", "paid"].includes(o.status) && (
+      <details><summary>Change address</summary>
+        <form method="post"><input type="hidden" name="intent" value="address" />
+          <label for="line1">Address line 1</label><input id="line1" name="line1" value={String(o.line1 ?? "")} required maxlength="120" />
+          <label for="line2">Address line 2</label><input id="line2" name="line2" value={String(o.line2 ?? "")} maxlength="120" />
+          <label for="postalCode">Postal code</label><input id="postalCode" name="postalCode" value={String(o.postalCode ?? "")} inputmode="numeric" pattern="[0-9]{6}" required />
+          <div class="actions"><button class="btn outline" type="submit">Save address</button></div>
+        </form></details>
+    )}
+  </div>
+
+  {allowed(Astro, "shipping.write") && next.some((s) => ["packed", "shipped", "delivered", "completed"].includes(s)) && (
+    <form method="post" class="card">
+      <h2>Fulfilment</h2>
+      {next.includes("shipped") && <div class="row">
+        <div><label for="courier">Courier</label><input id="courier" name="courier" maxlength="60" /></div>
+        <div><label for="trackingUrl">Tracking link <span class="hint">https://…</span></label><input id="trackingUrl" name="trackingUrl" type="url" maxlength="300" /></div></div>}
+      <div class="actions">{next.filter((s) => ["packed", "shipped", "delivered", "completed"].includes(s)).map((s) => <button class="btn" type="submit" name="intent" value={s}>Mark {s}</button>)}</div>
+    </form>
+  )}
+
+  {o.status === "return_requested" && allowed(Astro, "orders.write") && (
+    <form method="post" class="card"><h2>Return request</h2>
+      {o.returns.map((r) => <p>{r.reason}</p>)}
+      <div class="actions"><button class="btn" name="intent" value="return-approve" type="submit">Approve</button><button class="btn danger" name="intent" value="return-decline" type="submit">Decline</button></div></form>
+  )}
+  {o.status === "return_approved" && allowed(Astro, "orders.write") && (
+    <form method="post" class="card"><h2>Return</h2><p>Mark received when the saree is back. It goes to "returned" for inspection.</p>
+      <div class="actions"><button class="btn" name="intent" value="return-receive" type="submit">Saree received</button></div></form>
+  )}
+
+  {allowed(Astro, "refunds.write") && paid - refunded > 0 && (
+    <form method="post" class="card"><h2>Refund</h2>
+      <p class="small muted">Send the money back by PayNow first, then record it here. Up to {money(paid - refunded)}.</p>
+      <input type="hidden" name="intent" value="refund" />
+      <div class="row">
+        <div><label for="kind">Type</label><select id="kind" name="kind"><option value="full">Full</option><option value="partial">Partial</option><option value="goodwill">Goodwill</option></select></div>
+        <div><label for="amountSGD">Amount (S$)</label><input id="amountSGD" name="amountSGD" inputmode="decimal" required /></div>
+        <div><label for="rref">PayNow reference</label><input id="rref" name="reference" maxlength="60" /></div>
+      </div>
+      <label for="rreason">Reason</label><input id="rreason" name="reason" maxlength="200" required />
+      <div class="actions"><button class="btn" type="submit" data-confirm="Record this refund?">Record refund</button></div></form>
+  )}
+
+  {allowed(Astro, "reversals.write") && ["paid", "packed"].includes(o.status) && (
+    <form method="post" class="card"><h2>Reverse (owner)</h2><p class="small muted">Cancels a paid order before it ships. Pieces go to "returned" for inspection. Record the refund separately.</p>
+      <input type="hidden" name="intent" value="reverse" /><label for="rvreason">Reason</label><input id="rvreason" name="reason" maxlength="200" required />
+      <div class="actions"><button class="btn danger" type="submit" data-confirm="Reverse this order?">Reverse order</button></div></form>
+  )}
+
+  <div class="card"><h2>History</h2>
+    <ul>{o.events.map((e) => <li class="small">{dmy(e.at)}: {e.toStatus}</li>)}
+      {o.payments.map((p) => <li class="small">{dmy(p.at)}: {p.kind} {money(p.amountCents)} {p.reference && `(${p.reference})`} {p.reason}</li>)}</ul></div>
+</Admin>

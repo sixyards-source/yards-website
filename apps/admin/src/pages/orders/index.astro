@@ -1,0 +1,33 @@
+---
+import Admin from "../../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { adminOrders } from "@sy/db";
+import { ORDER_STATUSES, formatSGD, cents } from "@sy/shared";
+import { guard, allowed, dmy, mask } from "../../lib/guard.ts";
+const g = guard(Astro, "orders.read"); if (g) return g;
+const sp = Astro.url.searchParams.get("status") ?? "pending_payment";
+const status = (ORDER_STATUSES as readonly string[]).includes(sp) ? sp : "";
+const rows = await adminOrders(env.DB, status);
+const pii = allowed(Astro, "customers.pii.read");
+---
+<Admin title="Orders">
+  <form method="get" class="actions">
+    <label class="visually-hidden" for="status">Status</label>
+    <select id="status" name="status" class="narrow"><option value="">All</option>{ORDER_STATUSES.map((s) => <option selected={s === status}>{s}</option>)}</select>
+    <button class="btn outline" type="submit">Show</button>
+    {allowed(Astro, "orders.write") && <a class="btn" href="/orders/new">Manual order</a>}
+  </form>
+  <div class="table-wrap"><table>
+    <thead><tr><th>No.</th><th>Status</th><th>Total</th><th>Reference</th><th>Customer</th><th>Placed</th><th>Pay by</th></tr></thead>
+    <tbody>{rows.map((o) => (
+      <tr>
+        <td><a href={`/orders/${o.id}`}>#{o.number}</a></td>
+        <td><span class:list={["badge", o.status]}>{o.status}</span>{o.customerSaysPaidAt && o.status === "pending_payment" && <><br /><strong class="small">Says paid {dmy(o.customerSaysPaidAt)}</strong></>}</td>
+        <td>{formatSGD(cents(o.totalCents))}</td><td class="mono">{o.payReference}</td>
+        <td>{pii ? o.contactName : mask(o.contactName)}<br /><span class="small muted">{o.source}</span></td>
+        <td class="small">{dmy(o.createdAt)}</td><td class="small">{o.status === "pending_payment" ? dmy(o.payExpiresAt) : ""}</td>
+      </tr>
+    ))}</tbody>
+  </table></div>
+  {rows.length === 0 && <p class="muted">No orders here.</p>}
+</Admin>

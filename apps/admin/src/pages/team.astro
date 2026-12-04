@@ -1,0 +1,37 @@
+---
+import Admin from "../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { listStaff, upsertStaff, activeOwners, setTotp } from "@sy/db";
+import { ROLES, type Role } from "@sy/shared";
+import { guard, form, dmy } from "../lib/guard.ts";
+const g = guard(Astro, "team.write"); if (g) return g;
+let error: string | null = null;
+if (Astro.request.method === "POST") {
+  const f = await form(Astro.request);
+  const email = (f.email ?? "").trim().toLowerCase();
+  if (f.intent === "reset-totp") {
+    await setTotp(env.DB, f.id ?? "", null);
+    return Astro.redirect("/team?ok=saved", 303);
+  }
+  if (!/^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/.test(email) || !(ROLES as readonly string[]).includes(f.role ?? "")) error = "Enter an email and a role.";
+  else {
+    const active = f.active === "1";
+    const current = (await listStaff(env.DB)).find((s) => s.email === email);
+    if (current?.role === "owner" && current.active && (f.role !== "owner" || !active) && (await activeOwners(env.DB)) <= 1) error = "There must always be at least one active owner.";
+    else { await upsertStaff(env.DB, Astro.locals.staff.id, email, f.role as Role, active); return Astro.redirect("/team?ok=saved", 303); }
+  }
+}
+const staff = await listStaff(env.DB);
+---
+<Admin title="Team (owner)" error={error}>
+  <p class="muted small">People also need to be allowed in the Cloudflare Access policy for the admin site (free for up to 50 people).</p>
+  <div class="table-wrap"><table><thead><tr><th>Email</th><th>Role</th><th>Active</th><th>2-step code</th><th>Added</th><th></th></tr></thead>
+    <tbody>{staff.map((s) => <tr><td>{s.email}</td><td>{s.role}</td><td>{s.active ? "Yes" : "No"}</td><td>{s.hasTotp ? "Set up" : "Not yet"}</td><td class="small">{dmy(s.createdAt).slice(0, 10)}</td>
+      <td>{s.hasTotp ? <form method="post"><input type="hidden" name="intent" value="reset-totp" /><input type="hidden" name="id" value={s.id} /><button class="btn outline" type="submit" data-confirm="Reset this person's 2-step code? They set it up again next time.">Reset code</button></form> : null}</td></tr>)}</tbody></table></div>
+  <form method="post" class="card"><h2>Add or change someone</h2>
+    <div class="row"><div><label for="email">Email</label><input id="email" name="email" type="email" required /></div>
+      <div><label for="role">Role</label><select id="role" name="role">{ROLES.map((r) => <option>{r}</option>)}</select></div></div>
+    <label class="check"><input type="checkbox" name="active" value="1" checked /> Active</label>
+    <p class="small muted">Owner: everything. Staff: inventory, orders, payments, shipping, customers. Support: read-only, replies to enquiries, no customer contact details.</p>
+    <div class="actions"><button class="btn" type="submit">Save</button></div></form>
+</Admin>

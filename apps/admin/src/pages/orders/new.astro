@@ -1,0 +1,57 @@
+---
+import Admin from "../../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { createOrder, listAdmin, activeHolds } from "@sy/db";
+import { sgPhone, postalCode, formatSGD, cents } from "@sy/shared";
+import { guard, errText, phoneKey } from "../../lib/guard.ts";
+const g = guard(Astro, "orders.write"); if (g) return g;
+let error: string | null = null;
+let f: Record<string, string> = {};
+if (Astro.request.method === "POST") {
+  const fd = await Astro.request.formData();
+  f = Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === "string")) as Record<string, string>;
+  const items = fd.getAll("items").filter((v): v is string => typeof v === "string" && /^[0-9A-Z]{26}$/.test(v));
+  const phone = sgPhone.safeParse(f.phone ?? "");
+  const ship = f.delivery !== "collect";
+  const pc = postalCode.safeParse(f.postalCode ?? "");
+  if (!items.length) error = "Pick at least one piece.";
+  else if (!phone.success) error = "Enter an 8-digit Singapore phone number.";
+  else if (!(f.name ?? "").trim()) error = "Enter the customer's name.";
+  else if (ship && (!(f.line1 ?? "").trim() || !pc.success)) error = "Enter the address and a 6-digit postal code.";
+  else {
+    try {
+      const o = await createOrder(env.DB, phoneKey(env), {
+        items, name: (f.name ?? "").trim().slice(0, 120), phone: phone.data, delivery: ship ? "ship" : "collect",
+        line1: (f.line1 ?? "").slice(0, 120), line2: (f.line2 ?? "").slice(0, 120), postalCode: ship && pc.success ? pc.data : "",
+        note: (f.note ?? "").slice(0, 500), idempotencyKey: null, customerId: null,
+        source: (["instagram", "whatsapp", "in_person"].includes(f.source ?? "") ? f.source : "instagram") as "instagram", takeOverHolds: true,
+      });
+      return Astro.redirect(`/orders/${o.id}?ok=created`, 303);
+    } catch (e) { error = errText(e); }
+  }
+}
+const [available, holds] = await Promise.all([listAdmin(env.DB, { status: "available", limit: 300 }), activeHolds(env.DB)]);
+const dm = holds.filter((h) => h.kind === "dm");
+const pickable = [...dm.map((h) => ({ id: h.sareeId, label: `${h.sku} · ${h.title} (held: ${h.note || "DM"})` })),
+  ...available.filter((s) => s.location === "SG").map((s) => ({ id: s.id, label: `${s.sku} · ${s.title} · ${formatSGD(cents(s.priceCents))}` }))];
+---
+<Admin title="Manual order" error={error}>
+  <p class="muted">For Instagram, WhatsApp or in-person sales. The customer gets an order number and PayNow reference. Prices come from the inventory.</p>
+  <form method="post" class="card">
+    <fieldset><legend>Pieces</legend>
+      {pickable.map((p) => <label class="check"><input type="checkbox" name="items" value={p.id} /> {p.label}</label>)}
+      {pickable.length === 0 && <p class="muted">No available pieces.</p>}
+    </fieldset>
+    <div class="row">
+      <div><label for="source">Source</label><select id="source" name="source"><option value="instagram">Instagram</option><option value="whatsapp">WhatsApp</option><option value="in_person">In person</option></select></div>
+      <div><label for="name">Customer name</label><input id="name" name="name" maxlength="120" required value={f.name ?? ""} /></div>
+      <div><label for="phone">Phone</label><input id="phone" name="phone" inputmode="tel" required value={f.phone ?? ""} /></div>
+    </div>
+    <label for="delivery">Delivery</label><select id="delivery" name="delivery"><option value="ship">Ship</option><option value="collect">Self-collection</option></select>
+    <label for="line1">Address line 1</label><input id="line1" name="line1" maxlength="120" value={f.line1 ?? ""} />
+    <label for="line2">Address line 2</label><input id="line2" name="line2" maxlength="120" value={f.line2 ?? ""} />
+    <label for="postalCode">Postal code</label><input id="postalCode" name="postalCode" inputmode="numeric" maxlength="6" value={f.postalCode ?? ""} />
+    <label for="note">Note</label><input id="note" name="note" maxlength="500" value={f.note ?? ""} />
+    <div class="actions"><button class="btn" type="submit">Create order</button></div>
+  </form>
+</Admin>

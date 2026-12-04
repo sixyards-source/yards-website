@@ -1,0 +1,56 @@
+---
+import "../styles/admin.css";
+import { env } from "cloudflare:workers";
+import { allowed, flash } from "../lib/guard.ts";
+import type { Action } from "@sy/shared";
+interface Props { title: string; error?: string | null }
+const { title, error = null } = Astro.props;
+const { staff } = Astro.locals;
+const items: { href: string; label: string; action: Action }[] = [
+  { href: "/", label: "Dashboard", action: "inventory.read" },
+  { href: "/orders", label: "Orders", action: "orders.read" },
+  { href: "/holds", label: "Holds", action: "inventory.read" },
+  { href: "/inventory", label: "Inventory", action: "inventory.read" },
+  { href: "/customers", label: "Customers", action: "customers.read" },
+  { href: "/enquiries", label: "Enquiries", action: "enquiries.write" },
+  { href: "/reviews", label: "Reviews", action: "content.write" },
+  { href: "/content", label: "Content", action: "content.write" },
+  { href: "/finance", label: "Finance", action: "finance.read" },
+  { href: "/settings", label: "Settings", action: "settings.write" },
+  { href: "/team", label: "Team", action: "team.write" },
+  { href: "/audit", label: "Audit log", action: "audit.read" },
+];
+const path = Astro.url.pathname;
+const current = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+const ok = flash(Astro);
+---
+<!doctype html>
+<html lang="en-SG">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>{title} · Six Yards admin</title>
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <strong>Six Yards admin</strong>
+      {env.ENVIRONMENT !== "production" && <span class="env">{env.ENVIRONMENT}</span>}
+      <span class="who">{staff.email} · {staff.role}</span>
+    </header>
+    <div class="layout">
+      <nav class="side" aria-label="Admin">
+        <ul>{items.filter((i) => allowed(Astro, i.action)).map((i) => <li><a href={i.href} aria-current={current(i.href) ? "page" : undefined}>{i.label}</a></li>)}</ul>
+      </nav>
+      <main id="main">
+        <h1>{title}</h1>
+        {ok && <p class="flash" role="status">{ok}</p>}
+        {error && <p class="error" role="alert">{error}</p>}
+        <slot />
+      </main>
+    </div>
+    <script src="../scripts/admin.ts"></script>
+  </body>
+</html>

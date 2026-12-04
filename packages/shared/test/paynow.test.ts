@@ -39,3 +39,12 @@ describe("paynow", () => {
     expect(paymentReference()).toMatch(/^SY[0-9A-Z]{10}$/);
   });
 });
+
+import { qrPath } from "../src/qr.ts";
+describe("qrPath", () => {
+  it("draws a QR with a quiet zone", () => {
+    const q = qrPath("hello");
+    expect(q.size).toBe(29); // version 1 (21) + 8
+    expect(q.d.startsWith("M")).toBe(true);
+  });
+});

@@ -1,0 +1,39 @@
+---
+import Admin from "../../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { adminCustomers, setCustomerTags, mergeCustomers } from "@sy/db";
+import { formatSGD, cents } from "@sy/shared";
+import { guard, allowed, form, errText, dmy, mask } from "../../lib/guard.ts";
+const g = guard(Astro, "customers.read"); if (g) return g;
+let error: string | null = null;
+if (Astro.request.method === "POST") {
+  const r = guard(Astro, "customers.write"); if (r) return r;
+  const f = await form(Astro.request);
+  try {
+    if (f.intent === "tags") { await setCustomerTags(env.DB, Astro.locals.staff.id, f.id ?? "", (f.tags ?? "").replace(/[^\p{L}\p{N}, -]/gu, "")); return Astro.redirect("/customers?ok=saved", 303); }
+    if (f.intent === "merge") { await mergeCustomers(env.DB, Astro.locals.staff.id, f.keep ?? "", f.drop ?? ""); return Astro.redirect("/customers?ok=merged", 303); }
+  } catch (e) { error = errText(e); }
+}
+const q = (Astro.url.searchParams.get("q") ?? "").slice(0, 60);
+const pii = allowed(Astro, "customers.pii.read");
+const rows = await adminCustomers(env.DB, pii ? q : "");
+const canWrite = allowed(Astro, "customers.write");
+---
+<Admin title="Customers" error={error}>
+  <p class="muted small">Customers with an online account. Manual-order buyers appear on their orders only.</p>
+  {pii && <form method="get" class="actions"><label class="visually-hidden" for="q">Search</label><input id="q" name="q" value={q} class="narrow" placeholder="Name, phone or email" /><button class="btn outline" type="submit">Search</button></form>}
+  <div class="table-wrap"><table><thead><tr><th>Customer</th><th>Contact</th><th>Orders</th><th>Lifetime</th><th>Since</th><th>Tags</th></tr></thead>
+    <tbody>{rows.map((c) => (
+      <tr><td>{pii ? c.name || "(no name)" : mask(c.name)}<br /><span class="small mono muted">{c.id}</span></td>
+        <td class="small">{pii ? <>{c.phone}<br />{c.email}</> : mask(c.phone)}</td><td>{c.orders}</td><td>{formatSGD(cents(c.lifetimeCents))}</td><td class="small">{dmy(c.createdAt).slice(0, 10)}</td>
+        <td>{canWrite ? <form method="post" class="actions"><input type="hidden" name="intent" value="tags" /><input type="hidden" name="id" value={c.id} />
+          <label class="visually-hidden" for={`t-${c.id}`}>Tags</label><input id={`t-${c.id}`} name="tags" value={c.tags} maxlength="200" class="narrow" /><button class="btn outline" type="submit">Save</button></form> : c.tags}</td></tr>
+    ))}</tbody></table></div>
+  {canWrite && (
+    <form method="post" class="card"><h2>Merge duplicates</h2><p class="small muted">Moves orders, wishlist, addresses and passkeys from the second account to the first, then anonymises the second.</p>
+      <input type="hidden" name="intent" value="merge" />
+      <div class="row"><div><label for="keep">Keep (customer id)</label><input id="keep" name="keep" pattern="[0-9A-Z]{26}" required /></div>
+        <div><label for="drop">Merge in (customer id)</label><input id="drop" name="drop" pattern="[0-9A-Z]{26}" required /></div></div>
+      <div class="actions"><button class="btn" type="submit" data-confirm="Merge these two customers? This cannot be undone.">Merge</button></div></form>
+  )}
+</Admin>

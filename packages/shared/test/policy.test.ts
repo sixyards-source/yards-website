@@ -15,11 +15,11 @@ describe("policy", () => {
       expect(can(staff, a)).toBe(false);
     }
   });
-  it("support is read-only without PII", () => {
+  it("support is read-only without PII (except replying to enquiries)", () => {
     const support = { role: "support", active: true } as const;
     for (const a of ACTIONS) {
       const allowed = can(support, a);
-      if (allowed) expect(a.endsWith(".read") && a !== "customers.pii.read").toBe(true);
+      if (allowed) expect((a.endsWith(".read") && a !== "customers.pii.read") || a === "enquiries.write").toBe(true);
     }
   });
 });

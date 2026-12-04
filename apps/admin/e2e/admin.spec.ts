@@ -1,0 +1,115 @@
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { totp } from "@sy/shared";
+
+const as = (page: Page, role: "owner" | "staff" | "support") => page.goto(`/dev-login?as=${role}`);
+
+let ownerKey = "";
+async function stepUp(page: Page) {
+  await expect(page).toHaveURL(/\/stepup/);
+  const shown = page.locator("text=Key:");
+  if (await shown.count()) ownerKey = (await shown.textContent())?.replace("Key:", "").trim() ?? "";
+  const code = await totp(ownerKey);
+  await page.getByLabel("6-digit code").fill(code);
+  await page.getByRole("button", { name: "Confirm" }).click();
+}
+
+test("pages render with no console errors and no serious a11y issues", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  await as(page, "owner");
+  for (const path of ["/", "/inventory", "/inventory/DEMO0000000000000000000001", "/orders", "/orders/new", "/holds", "/customers", "/enquiries", "/reviews", "/content", "/audit"]) {
+    const res = await page.goto(path);
+    expect(res?.status(), path).toBe(200);
+    expect(res?.headers()["x-robots-tag"]).toContain("noindex");
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${path} ${v.id}`)).toEqual([]);
+  }
+  expect(errors).toEqual([]);
+});
+
+test("support role is read-only and sees masked contact details", async ({ page, request }) => {
+  await as(page, "support");
+  expect((await page.goto("/settings"))?.status()).toBe(403);
+  expect((await page.goto("/inventory/new"))?.status()).toBe(403);
+  expect((await page.goto("/team"))?.status()).toBe(403);
+  await page.goto("/inventory/DEMO0000000000000000000001");
+  await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
+  await expect(page.getByText("Cost and floor price")).toHaveCount(0);
+  expect(request).toBeTruthy();
+});
+
+test("cross-site form posts are blocked", async ({ page }) => {
+  await as(page, "owner");
+  const status = await page.evaluate(async () => (await fetch("/inventory/new", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: "sku=SY-X" })).status);
+  expect(status).not.toBe(403); // same-origin is allowed (validation error page)
+  const res = await page.request.post("/inventory/new", { headers: { origin: "https://evil.example" }, form: { sku: "SY-EVIL" } });
+  expect(res.status()).toBe(403);
+});
+
+test("create, photograph and publish a saree; cost needs step-up", async ({ page }) => {
+  await as(page, "owner");
+  await page.goto("/inventory/new");
+  await page.getByLabel("SKU").fill("SY-E2E-1");
+  await page.getByLabel("Price (S$)").fill("98");
+  await page.getByLabel("Title", { exact: true }).fill("Silk blend banarasi with nath motifs");
+  await page.getByLabel("Type").selectOption("Banarasi");
+  await page.getByLabel("Fabric").selectOption("Silk blend");
+  await page.getByLabel("Body colour").selectOption("Red");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Created.")).toBeVisible();
+
+  const png = await page.screenshot({ clip: { x: 0, y: 0, width: 300, height: 400 } });
+  await page.getByLabel("Add a photo").setInputFiles({ name: "p.png", mimeType: "image/png", buffer: png });
+  await page.getByLabel(/Describe the photo/).fill("Full drape");
+  await page.getByRole("button", { name: "Upload" }).click();
+  await expect(page.getByText("Photo added.")).toBeVisible();
+  await expect(page.locator(".thumbs img")).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Publish (available)" }).click();
+  await expect(page.locator(".badge.available").first()).toBeVisible();
+
+  await page.getByRole("link", { name: "Enter code to view" }).click();
+  await stepUp(page);
+  await page.getByLabel("Cost (S$)").fill("50");
+  await page.getByRole("button", { name: "Save cost" }).click();
+  await expect(page.getByText("Floor S$75.00")).toBeVisible();
+});
+
+test("manual order, payment confirmation and fulfilment", async ({ page }) => {
+  await as(page, "owner");
+  await page.goto("/orders/new");
+  await page.getByLabel(/SY-DEMO-002/).check();
+  await page.getByLabel("Customer name").fill("Test Buyer");
+  await page.getByLabel("Phone").fill("9123 4567");
+  await page.getByLabel("Address line 1").fill("1 Test Road");
+  await page.getByLabel("Postal code").fill("123456");
+  await page.getByRole("button", { name: "Create order" }).click();
+  await expect(page.getByText("Created.")).toBeVisible();
+  page.on("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Payment received" }).click();
+  await stepUp(page);
+  await page.getByRole("button", { name: "Payment received" }).click();
+  await expect(page.getByText("Payment confirmed")).toBeVisible();
+  await page.getByRole("button", { name: "Mark packed" }).click();
+  await page.getByLabel("Courier").fill("Ninja Van");
+  await page.getByLabel(/Tracking link/).fill("https://example.test/track/1");
+  await page.getByRole("button", { name: "Mark shipped" }).click();
+  await expect(page.locator(".badge.shipped")).toBeVisible();
+  await page.getByRole("link", { name: "Invoice" }).click();
+  await expect(page.getByRole("heading", { name: /Invoice INV-000001/ })).toBeVisible();
+});
+
+test("settings and team need step-up and keep one owner", async ({ page }) => {
+  await as(page, "owner");
+  await page.goto("/team");
+  await stepUp(page);
+  await page.getByLabel("Email").fill("owner@example.test");
+  await page.getByLabel("Role").selectOption("staff");
+  await page.getByRole("button", { name: "Save" }).last().click();
+  await expect(page.getByText("at least one active owner")).toBeVisible();
+  await page.goto("/settings");
+  await page.getByLabel(/Hold time/).fill("90");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+});

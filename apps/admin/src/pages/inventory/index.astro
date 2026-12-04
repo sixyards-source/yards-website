@@ -1,0 +1,29 @@
+---
+import Admin from "../../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { listAdmin } from "@sy/db";
+import { formatSGD, cents, SAREE_STATUSES } from "@sy/shared";
+import { guard, allowed, dmy } from "../../lib/guard.ts";
+const g = guard(Astro, "inventory.read"); if (g) return g;
+const status = (SAREE_STATUSES as readonly string[]).includes(Astro.url.searchParams.get("status") ?? "") ? Astro.url.searchParams.get("status") ?? "" : "";
+const q = (Astro.url.searchParams.get("q") ?? "").slice(0, 60);
+const rows = await listAdmin(env.DB, { status, q, limit: 200 });
+---
+<Admin title="Inventory">
+  <form method="get" class="card row">
+    <div><label for="q">Search SKU or title</label><input id="q" name="q" value={q} /></div>
+    <div><label for="status">Status</label><select id="status" name="status"><option value="">All</option>{SAREE_STATUSES.map((s) => <option selected={s === status}>{s}</option>)}</select></div>
+    <div class="actions"><button class="btn outline" type="submit">Filter</button></div>
+  </form>
+  {allowed(Astro, "inventory.write") && <p class="actions"><a class="btn" href="/inventory/new">Add a saree</a><a class="btn outline" href="/inventory/import">Import CSV</a><a class="btn outline" href="/inventory/attributes">Attributes</a></p>}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>SKU</th><th>Title</th><th>Price</th><th>Status</th><th>Where</th><th>Photos</th><th>Updated</th></tr></thead>
+      <tbody>{rows.map((r) => (
+        <tr><td><a href={`/inventory/${r.id}`}>{r.sku}</a></td><td>{r.title}</td><td>{formatSGD(cents(r.priceCents))}</td>
+          <td><span class:list={["badge", r.status]}>{r.status}</span></td><td>{r.location}</td><td>{r.photoCount}</td><td class="small">{dmy(r.updatedAt)}</td></tr>
+      ))}</tbody>
+    </table>
+  </div>
+  {rows.length === 0 && <p class="muted">No pieces match.</p>}
+</Admin>

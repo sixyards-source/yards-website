@@ -1,0 +1,18 @@
+---
+import "../../../styles/admin.css";
+import { env } from "cloudflare:workers";
+import { adminOrder } from "@sy/db";
+import { guard } from "../../../lib/guard.ts";
+const g = guard(Astro, "shipping.write") ?? guard(Astro, "customers.pii.read"); if (g) return g;
+const o = await adminOrder(env.DB, Astro.params.id ?? "");
+if (!o) return new Response("Not found", { status: 404 });
+---
+<!doctype html>
+<html lang="en-SG"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="robots" content="noindex" /><title>Packing slip #{o.number}</title></head>
+<body><main>
+  <p class="noprint actions"><a class="btn outline" href={`/orders/${o.id}`}>Back</a><span class="small muted">Use your browser's Print to print or save as PDF.</span></p>
+  <section class="card"><h1>Six Yards by Shraddha</h1><p>Order #{o.number}</p>
+    <h2>Ship to</h2><p>{o.contactName}<br />{o.line1}<br />{o.line2 && <>{o.line2}<br /></>}Singapore {o.postalCode}<br />{o.contactPhone}</p>
+    <h2>Contents</h2><ul>{o.items.map((i) => <li>{i.sku} · {i.title}</li>)}</ul>
+    <p class="small">Thank you for choosing a handcrafted saree. Care tips: sixyards.store/care</p></section>
+</main></body></html>

@@ -1,0 +1,28 @@
+---
+import "../../../styles/admin.css";
+import { env } from "cloudflare:workers";
+import { adminOrder } from "@sy/db";
+import { formatSGD, cents } from "@sy/shared";
+import { guard, dmy } from "../../../lib/guard.ts";
+const g = guard(Astro, "orders.read"); if (g) return g;
+const o = await adminOrder(env.DB, Astro.params.id ?? "");
+if (!o) return new Response("Not found", { status: 404 });
+const money = (n: number) => `${n < 0 ? "−" : ""}${formatSGD(cents(Math.abs(n)))}`;
+---
+<!doctype html>
+<html lang="en-SG"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="robots" content="noindex" /><title>Invoice #{o.number}</title></head>
+<body><main>
+  <p class="noprint actions"><a class="btn outline" href={`/orders/${o.id}`}>Back</a><span class="small muted">Print or save as PDF from your browser.</span></p>
+  {o.invoices.map((inv) => (
+    <section class="card">
+      <h1>{inv.kind === "invoice" ? "Invoice" : "Credit note"} {inv.number}</h1>
+      <p>Six Yards by Shraddha · Singapore<br />Date: {dmy(inv.issuedAt).slice(0, 10)} · Order #{o.number}</p>
+      <p>Billed to: {o.contactName}</p>
+      {inv.kind === "invoice" && <table><thead><tr><th>Item</th><th>Amount</th></tr></thead><tbody>
+        {o.items.map((i) => <tr><td>{i.sku} · {i.title}</td><td>{money(i.priceCents)}</td></tr>)}
+        <tr><td>Shipping</td><td>{money(Number(o.shippingCents))}</td></tr></tbody></table>}
+      <p><strong>Total {money(inv.amountCents)}</strong> · Paid by PayNow</p>
+      <p class="small muted">Business registration and GST details: to be confirmed by the owner (decision D1).</p>
+    </section>
+  ))}
+</main></body></html>

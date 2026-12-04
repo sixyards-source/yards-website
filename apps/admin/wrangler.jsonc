@@ -1,0 +1,34 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // Admin: served only on admin hostnames behind Cloudflare Access (free up to 50 users).
+  // ACCESS_TEAM_DOMAIN / ACCESS_AUD are set per environment in CI from repository variables.
+  "name": "sy-admin-staging",
+  "main": "./src/worker.ts",
+  "compatibility_date": "2026-11-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "send_metrics": false,
+  "workers_dev": false,
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true },
+  "observability": { "enabled": true },
+  "vars": { "ENVIRONMENT": "staging", "ACCESS_TEAM_DOMAIN": "", "ACCESS_AUD": "" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "sy-staging", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../../packages/db/migrations" }
+  ],
+  "r2_buckets": [
+    { "binding": "PHOTOS", "bucket_name": "sy-photos-staging" },
+    { "binding": "PRIVATE_FILES", "bucket_name": "sy-private-staging" }
+  ],
+  "env": {
+    "production": {
+      "name": "sy-admin-prod",
+      "vars": { "ENVIRONMENT": "production", "ACCESS_TEAM_DOMAIN": "", "ACCESS_AUD": "" },
+      "d1_databases": [
+        { "binding": "DB", "database_name": "sy-prod", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../../packages/db/migrations" }
+      ],
+      "r2_buckets": [
+        { "binding": "PHOTOS", "bucket_name": "sy-photos-prod" },
+        { "binding": "PRIVATE_FILES", "bucket_name": "sy-private-prod" }
+      ]
+    }
+  }
+}

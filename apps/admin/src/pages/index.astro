@@ -1,0 +1,30 @@
+---
+import Admin from "../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { dashboardCounts, recentAudit } from "@sy/db";
+import { guard, allowed, dmy } from "../lib/guard.ts";
+const g = guard(Astro, "inventory.read"); if (g) return g;
+const c = (await dashboardCounts(env.DB)) ?? {};
+const audit = allowed(Astro, "audit.read") ? await recentAudit(env.DB, 10) : [];
+const tiles = [
+  { n: c.saidPaid, label: "Say they have paid", href: "/orders?status=pending_payment" },
+  { n: c.pendingPayment, label: "Awaiting payment", href: "/orders?status=pending_payment" },
+  { n: c.toShip, label: "To pack or ship", href: "/orders?status=paid" },
+  { n: c.returns, label: "Return requests", href: "/orders?status=return_requested" },
+  { n: c.enquiries, label: "New enquiries", href: "/enquiries" },
+  { n: c.reviews, label: "Reviews to check", href: "/reviews" },
+  { n: c.dmHolds, label: "DM holds", href: "/holds" },
+  { n: c.available, label: "Available pieces", href: "/inventory?status=available" },
+  { n: c.drafts, label: "Drafts", href: "/inventory?status=draft" },
+];
+---
+<Admin title="Dashboard">
+  <div class="grid">{tiles.map((t) => <a class="card stat" href={t.href}><b>{t.n ?? 0}</b>{t.label}</a>)}</div>
+  {audit.length > 0 && (
+    <>
+      <h2>Recent activity</h2>
+      <div class="table-wrap"><table><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead>
+        <tbody>{audit.map((a) => <tr><td>{dmy(a.at)}</td><td class="small">{a.actor}</td><td>{a.action}</td></tr>)}</tbody></table></div>
+    </>
+  )}
+</Admin>

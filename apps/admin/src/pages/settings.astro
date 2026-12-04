@@ -1,0 +1,52 @@
+---
+import Admin from "../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { getSettings, setSetting, SETTING_DEFAULTS, type SettingKey } from "@sy/db";
+import { guard, form } from "../lib/guard.ts";
+const g = guard(Astro, "settings.write"); if (g) return g;
+const LABELS: Record<SettingKey, [string, string]> = {
+  hold_minutes: ["Hold time (minutes)", "How long a piece is held while the customer pays (D4, default 120)."],
+  shipping_cents: ["Shipping fee (cents)", "0 = free shipping (current promise)."],
+  self_collect: ["Self-collection", "Offer collection at checkout (D6)."],
+  returns_window_days: ["Returns window (days)", "Days after delivery to ask for a return (D5, draft)."],
+  retention_order_years: ["Keep order records (years)", "PDPA retention (D7)."],
+  retention_inactive_years: ["Delete inactive accounts after (years)", "PDPA retention (D7)."],
+  paynow_merchant_name: ["PayNow name", "Shown in the QR, up to 25 characters."],
+  whatsapp: ["WhatsApp number", "+65…"],
+  instagram: ["Instagram handle", "Without @."],
+};
+const LIMITS: Partial<Record<SettingKey, [number, number]>> = { hold_minutes: [15, 2880], shipping_cents: [0, 5000], returns_window_days: [0, 60], retention_order_years: [1, 10], retention_inactive_years: [1, 10] };
+let error: string | null = null;
+if (Astro.request.method === "POST") {
+  const f = await form(Astro.request);
+  try {
+    for (const key of Object.keys(SETTING_DEFAULTS) as SettingKey[]) {
+      const def = SETTING_DEFAULTS[key];
+      if (typeof def === "boolean") await setSetting(env.DB, key, f[key] === "1");
+      else if (typeof def === "number") {
+        const n = Number(f[key]);
+        const [lo, hi] = LIMITS[key] ?? [0, 1e9];
+        if (!Number.isInteger(n) || n < lo || n > hi) throw new Error(`${LABELS[key][0]} must be between ${lo} and ${hi}.`);
+        await setSetting(env.DB, key, n);
+      } else {
+        const v = (f[key] ?? "").trim();
+        const ok = key === "whatsapp" ? /^\+65[3689]\d{7}$/.test(v) : key === "instagram" ? /^[a-z0-9._]{1,30}$/.test(v) : /^[A-Z0-9 .&'-]{1,25}$/i.test(v);
+        if (!ok) throw new Error(`Check ${LABELS[key][0]}.`);
+        await setSetting(env.DB, key, v);
+      }
+    }
+    return Astro.redirect("/settings?ok=saved", 303);
+  } catch (e) { error = e instanceof Error ? e.message : "Could not save."; }
+}
+const s = await getSettings(env.DB);
+---
+<Admin title="Settings (owner)" error={error}>
+  <form method="post" class="card">
+    {(Object.keys(SETTING_DEFAULTS) as SettingKey[]).map((k) => (
+      typeof SETTING_DEFAULTS[k] === "boolean"
+        ? <label class="check"><input type="checkbox" name={k} value="1" checked={s[k] === true} /> {LABELS[k][0]} <span class="hint">{LABELS[k][1]}</span></label>
+        : <><label for={k}>{LABELS[k][0]} <span class="hint">{LABELS[k][1]}</span></label><input id={k} name={k} value={String(s[k])} /></>
+    ))}
+    <div class="actions"><button class="btn" type="submit">Save</button></div>
+  </form>
+</Admin>

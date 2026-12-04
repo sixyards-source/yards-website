@@ -1,0 +1,31 @@
+---
+import Admin from "../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { financeSummary } from "@sy/db";
+import { formatSGD, cents } from "@sy/shared";
+import { guard } from "../lib/guard.ts";
+const g = guard(Astro, "finance.read"); if (g) return g;
+const iso = (s: string | null, fallback: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : fallback);
+const today = new Date().toISOString().slice(0, 10);
+const from = iso(Astro.url.searchParams.get("from"), `${today.slice(0, 8)}01`);
+const to = iso(Astro.url.searchParams.get("to"), today);
+const toExclusive = new Date(Date.parse(to) + 86_400_000).toISOString().slice(0, 10);
+const s = await financeSummary(env.DB, from, toExclusive);
+const m = (n: number) => `${n < 0 ? "−" : ""}${formatSGD(cents(Math.abs(n)))}`;
+---
+<Admin title="Finance (owner)">
+  <form method="get" class="card row">
+    <div><label for="from">From</label><input id="from" name="from" type="date" value={from} /></div>
+    <div><label for="to">To</label><input id="to" name="to" type="date" value={to} /></div>
+    <div class="actions"><button class="btn outline" type="submit">Show</button><a class="btn outline" href={`/finance/export?${new URLSearchParams({ from, to })}`}>Reconciliation CSV</a></div>
+  </form>
+  <div class="grid">
+    <div class="card stat"><b>{m(s.received)}</b>Received</div>
+    <div class="card stat"><b>{m(s.refunded)}</b>Refunded</div>
+    <div class="card stat"><b>{m(s.net)}</b>Net</div>
+    <div class="card stat"><b>{m(s.costOfGoods)}</b>Cost of goods sold</div>
+    <div class="card stat"><b>{m(s.grossMargin)}</b>Gross margin</div>
+    <div class="card stat"><b>{s.orders}</b>Orders paid</div>
+  </div>
+  <p class="small muted">Cost of goods uses the cost recorded on each piece. Pieces without a cost count as S$0.</p>
+</Admin>

@@ -1,0 +1,46 @@
+---
+import Admin from "../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { newTotpSecret, verifyTotp, otpauthUri, qrPath } from "@sy/shared";
+import { setTotp, markSteppedUp } from "@sy/db";
+import { form } from "../lib/guard.ts";
+const { staff, sessionToken } = Astro.locals;
+const rawNext = Astro.url.searchParams.get("next") ?? "/";
+const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
+let error: string | null = null;
+if (Astro.request.method === "POST") {
+  const f = await form(Astro.request);
+  const secret = staff.totpSecret ?? (/^[A-Z2-7]{32}$/.test(f.secret ?? "") ? (f.secret ?? null) : null);
+  if (secret && (await verifyTotp(secret, (f.code ?? "").trim()))) {
+    if (!staff.totpSecret) await setTotp(env.DB, staff.id, secret);
+    await markSteppedUp(env.DB, staff.id, sessionToken);
+    const to = new URL(next, Astro.url);
+    to.searchParams.set("ok", "stepped");
+    return Astro.redirect(`${to.pathname}${to.search}`, 303);
+  }
+  error = "That code did not match. Check the time on your phone and try again.";
+}
+const enrolSecret = staff.totpSecret ? null : newTotpSecret();
+const qr = enrolSecret ? qrPath(otpauthUri(enrolSecret, staff.email)) : null;
+---
+<Admin title="Confirm it's you" error={error}>
+  <div class="card">
+    {enrolSecret && qr ? (
+      <>
+        <p>This action needs a second check. Set up an authenticator app (for example Google Authenticator, 1Password or Microsoft Authenticator) once:</p>
+        <ol>
+          <li>Scan this code with the app, or type the key below.</li>
+          <li>Enter the 6-digit code it shows.</li>
+        </ol>
+        <svg class="qr" viewBox={`0 0 ${qr.size} ${qr.size}`} role="img" aria-label="Authenticator set-up code" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path d={qr.d} fill="#000" /></svg>
+        <p class="mono small">Key: {enrolSecret}</p>
+      </>
+    ) : <p>Enter the 6-digit code from your authenticator app. You will not be asked again for 15 minutes.</p>}
+    <form method="post">
+      {enrolSecret && <input type="hidden" name="secret" value={enrolSecret} />}
+      <label for="code">6-digit code</label>
+      <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+      <div class="actions"><button class="btn" type="submit">Confirm</button></div>
+    </form>
+  </div>
+</Admin>

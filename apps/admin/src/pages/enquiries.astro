@@ -1,0 +1,30 @@
+---
+import Admin from "../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { listEnquiries, setEnquiryStatus } from "@sy/db";
+import { guard, allowed, form, dmy, mask } from "../lib/guard.ts";
+const g = guard(Astro, "enquiries.write"); if (g) return g;
+if (Astro.request.method === "POST") {
+  const f = await form(Astro.request);
+  if (["new", "replied", "closed"].includes(f.status ?? "")) await setEnquiryStatus(env.DB, Astro.locals.staff.id, f.id ?? "", f.status as "new");
+  return Astro.redirect(`/enquiries?ok=status`, 303);
+}
+const status = ["new", "replied", "closed"].includes(Astro.url.searchParams.get("status") ?? "") ? Astro.url.searchParams.get("status") ?? "" : "new";
+const rows = await listEnquiries(env.DB, status);
+const pii = allowed(Astro, "customers.pii.read");
+---
+<Admin title="Enquiries">
+  <p class="actions">{["new", "replied", "closed"].map((s) => <a class:list={["btn", { outline: s !== status }]} href={`/enquiries?status=${s}`}>{s}</a>)}</p>
+  {rows.map((e) => (
+    <div class="card">
+      <p><span class:list={["badge", e.status]}>{e.status}</span> <strong>{e.kind}</strong>{e.sku && <> · {e.sku}</>} · <span class="small">{dmy(e.createdAt)}</span></p>
+      <p>{pii ? e.name : mask(e.name)} · {pii ? <a href={`https://wa.me/65${e.phone}`}>{e.phone} (WhatsApp)</a> : mask(e.phone)}</p>
+      {e.preferredAt && <p>Preferred time: {e.preferredAt.replace("T", " ")}</p>}
+      <p>{e.message}</p>
+      <form method="post" class="actions"><input type="hidden" name="id" value={e.id} />
+        {e.status !== "replied" && <button class="btn outline" type="submit" name="status" value="replied">Mark replied</button>}
+        {e.status !== "closed" && <button class="btn outline" type="submit" name="status" value="closed">Close</button>}</form>
+    </div>
+  ))}
+  {rows.length === 0 && <p class="muted">Nothing here.</p>}
+</Admin>

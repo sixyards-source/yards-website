@@ -337,16 +337,24 @@ export async function adminOrders(db: Db, status: string, limit = 100): Promise<
     FROM orders WHERE (?1 = '' OR status = ?1) ORDER BY (customer_says_paid_at IS NULL), created_at DESC LIMIT ?2`).bind(status, limit).all<AdminOrderRow>()).results;
 }
 
+export interface AdminOrderDetail {
+  id: string; number: number; status: OrderStatus; source: string; contactName: string; contactPhone: string; line1: string; line2: string;
+  postalCode: string; delivery: "ship" | "collect"; subtotalCents: number; shippingCents: number; discountCents: number; totalCents: number;
+  payReference: string; payExpiresAt: string; customerSaysPaidAt: string | null; courier: string; trackingUrl: string; note: string;
+  customerId: string | null; createdAt: string;
+}
+
 export async function adminOrder(db: Db, id: string) {
   const o = await db.prepare(`SELECT id, number, status, source, contact_name AS contactName, contact_phone AS contactPhone, ship_line1 AS line1,
     ship_line2 AS line2, ship_postal AS postalCode, delivery, subtotal_cents AS subtotalCents, shipping_cents AS shippingCents,
     discount_cents AS discountCents, total_cents AS totalCents, pay_reference AS payReference, pay_expires_at AS payExpiresAt,
     customer_says_paid_at AS customerSaysPaidAt, courier, tracking_url AS trackingUrl, note, customer_id AS customerId, created_at AS createdAt
-    FROM orders WHERE id = ?`).bind(id).first<Record<string, string | number | null> & { status: OrderStatus; number: number; totalCents: number }>();
+    FROM orders WHERE id = ?`).bind(id).first<AdminOrderDetail>();
   if (!o) return null;
   const [items, events, payments, invoices, returns] = await Promise.all([
     db.prepare(SQL_ORDER_ITEMS).bind(id).all<OrderSummary["items"][number]>(),
-    db.prepare("SELECT from_status AS fromStatus, to_status AS toStatus, actor, reason, at FROM order_events WHERE order_id = ? ORDER BY id").bind(id).all(),
+    db.prepare("SELECT from_status AS fromStatus, to_status AS toStatus, actor, reason, at FROM order_events WHERE order_id = ? ORDER BY id").bind(id)
+      .all<{ fromStatus: string | null; toStatus: string; actor: string; reason: string; at: string }>(),
     db.prepare("SELECT kind, amount_cents AS amountCents, reference, reason, actor, at FROM payments WHERE order_id = ? ORDER BY at").bind(id).all<{ kind: string; amountCents: number; reference: string; reason: string; actor: string; at: string }>(),
     db.prepare("SELECT number, kind, amount_cents AS amountCents, issued_at AS issuedAt FROM invoices WHERE order_id = ? ORDER BY issued_at").bind(id).all<{ number: string; kind: string; amountCents: number; issuedAt: string }>(),
     db.prepare("SELECT id, reason, photo_keys AS photoKeys, decision, created_at AS createdAt FROM returns WHERE order_id = ?").bind(id).all<{ id: string; reason: string; photoKeys: string; decision: string | null; createdAt: string }>(),

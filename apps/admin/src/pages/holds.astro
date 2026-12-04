@@ -1,0 +1,24 @@
+---
+import Admin from "../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { activeHolds, releaseHold } from "@sy/db";
+import { guard, allowed, form, errText, dmy } from "../lib/guard.ts";
+const g = guard(Astro, "inventory.read"); if (g) return g;
+let error: string | null = null;
+if (Astro.request.method === "POST") {
+  const r = guard(Astro, "inventory.write"); if (r) return r;
+  const f = await form(Astro.request);
+  try { await releaseHold(env.DB, Astro.locals.staff.id, f.id ?? ""); return Astro.redirect("/holds?ok=released", 303); } catch (e) { error = errText(e); }
+}
+const holds = await activeHolds(env.DB);
+---
+<Admin title="Holds" error={error}>
+  <p class="muted">Active holds. Web holds belong to an order; DM holds are placed from a piece's page.</p>
+  <div class="table-wrap"><table><thead><tr><th>Piece</th><th>Kind</th><th>Until</th><th>Note</th><th></th></tr></thead>
+    <tbody>{holds.map((h) => (
+      <tr><td><a href={`/inventory/${h.sareeId}`}>{h.sku}</a> {h.title}</td><td>{h.kind}</td><td>{dmy(h.expiresAt)}</td><td>{h.note}</td>
+        <td>{h.orderId ? <a href={`/orders/${h.orderId}`}>Order</a> : allowed(Astro, "inventory.write") && (
+          <form method="post"><input type="hidden" name="id" value={h.id} /><button class="btn outline" type="submit" data-confirm="Release this hold?">Release</button></form>)}</td></tr>
+    ))}</tbody></table></div>
+  {holds.length === 0 && <p class="muted">No active holds.</p>}
+</Admin>

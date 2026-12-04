@@ -1,0 +1,23 @@
+---
+import Admin from "../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { adminReviews, moderateReview } from "@sy/db";
+import { guard, form, dmy } from "../lib/guard.ts";
+const g = guard(Astro, "content.write"); if (g) return g;
+if (Astro.request.method === "POST") {
+  const f = await form(Astro.request);
+  if (f.status === "published" || f.status === "hidden") await moderateReview(env.DB, Astro.locals.staff.id, f.id ?? "", f.status);
+  return Astro.redirect("/reviews?ok=saved", 303);
+}
+const rows = await adminReviews(env.DB);
+---
+<Admin title="Reviews">
+  <p class="muted small">Only verified buyers can review. Nothing shows in the shop until you publish it.</p>
+  {rows.map((r) => (
+    <div class="card"><p><span class:list={["badge", r.status]}>{r.status}</span> {"★".repeat(r.rating)} · {r.sku} · {r.displayName} · <span class="small">{dmy(r.createdAt)}</span></p><p>{r.body}</p>
+      <form method="post" class="actions"><input type="hidden" name="id" value={r.id} />
+        {r.status !== "published" && <button class="btn" name="status" value="published" type="submit">Publish</button>}
+        {r.status !== "hidden" && <button class="btn outline" name="status" value="hidden" type="submit">Hide</button>}</form></div>
+  ))}
+  {rows.length === 0 && <p class="muted">No reviews yet.</p>}
+</Admin>

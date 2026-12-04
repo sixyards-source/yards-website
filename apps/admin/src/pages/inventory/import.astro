@@ -1,0 +1,40 @@
+---
+import Admin from "../../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { dryRunCsv, commitCsv, CSV_COLUMNS, type CsvRowResult } from "@sy/db";
+import { guard, form } from "../../lib/guard.ts";
+const g = guard(Astro, "inventory.write"); if (g) return g;
+let results: CsvRowResult[] | null = null;
+let csv = "";
+let error: string | null = null;
+if (Astro.request.method === "POST") {
+  const f = await form(Astro.request);
+  csv = (f.csv ?? "").slice(0, 500_000);
+  if (f.intent === "commit") {
+    const r = await commitCsv(env.DB, Astro.locals.staff.id, csv);
+    if ("created" in r) return Astro.redirect(`/inventory?status=draft&ok=imported`, 303);
+    results = r.errors;
+    error = "Nothing was imported. Fix the rows below.";
+  } else {
+    results = await dryRunCsv(env.DB, csv);
+  }
+}
+const allOk = !!results && results.length > 0 && results.every((r) => r.ok);
+---
+<Admin title="Import sarees from CSV" error={error}>
+  <div class="card">
+    <p>Paste CSV with a header row. Required: <span class="mono">sku, title, type, fabric, bodyColour, priceSGD</span>. Optional: <span class="mono">{CSV_COLUMNS.slice(6).join(", ")}</span>.</p>
+    <p class="muted small">Cost prices are never imported here. Imported pieces start as drafts. Check first, then import.</p>
+    <form method="post">
+      <label for="csv">CSV</label><textarea id="csv" name="csv" rows="10" class="mono" required>{csv}</textarea>
+      <div class="actions">
+        <button class="btn outline" type="submit" name="intent" value="check">Check</button>
+        {allOk && <button class="btn" type="submit" name="intent" value="commit">Import {results?.length} pieces</button>}
+      </div>
+    </form>
+  </div>
+  {results && (
+    <div class="table-wrap"><table><thead><tr><th>Line</th><th>SKU</th><th>Result</th></tr></thead>
+      <tbody>{results.map((r) => <tr><td>{r.line}</td><td>{r.sku}</td><td>{r.ok ? "OK" : Object.entries(r.errors).map(([k, v]) => `${k}: ${v}`).join("; ")}</td></tr>)}</tbody></table></div>
+  )}
+</Admin>

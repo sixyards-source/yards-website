@@ -1,0 +1,13 @@
+---
+import Admin from "../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { recentAudit, verifyAudit } from "@sy/db";
+import { guard, dmy } from "../lib/guard.ts";
+const g = guard(Astro, "audit.read"); if (g) return g;
+const [rows, broken] = await Promise.all([recentAudit(env.DB, 300), verifyAudit(env.DB)]);
+---
+<Admin title="Audit log">
+  <p class:list={[broken === null ? "flash" : "error"]} role="status">{broken === null ? "Chain intact: no entry has been changed or removed." : `Chain broken at entry ${broken}. Investigate.`}</p>
+  <div class="table-wrap"><table><thead><tr><th>#</th><th>When</th><th>Who</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
+    <tbody>{rows.map((r) => <tr><td>{r.id}</td><td class="small">{dmy(r.at)}</td><td class="small mono">{r.actor}</td><td>{r.action}</td><td class="small mono">{r.target}</td><td class="small mono">{r.details}</td></tr>)}</tbody></table></div>
+</Admin>

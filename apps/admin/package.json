@@ -1,0 +1,24 @@
+{
+  "name": "@sy/admin",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --var ENVIRONMENT:dev --persist-to ../storefront/.wrangler/state",
+    "build": "astro build",
+    "typecheck": "astro check && tsc -p tsconfig.worker.json",
+    "db:local": "wrangler d1 migrations apply DB --local --persist-to ../storefront/.wrangler/state && wrangler d1 execute DB --local --persist-to ../storefront/.wrangler/state --file ../../packages/db/seed/dev.sql",
+    "e2e": "astro build && playwright test --trace off",
+    "db:e2e": "rm -rf .wrangler/e2e && wrangler d1 migrations apply DB --local --persist-to .wrangler/e2e && wrangler d1 execute DB --local --persist-to .wrangler/e2e --file ../../packages/db/seed/dev.sql"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "14.4.9",
+    "@sy/db": "*",
+    "@sy/shared": "*",
+    "astro": "7.4.13"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.63.0"
+  }
+}

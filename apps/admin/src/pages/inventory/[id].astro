@@ -1,0 +1,176 @@
+---
+import Admin from "../../layouts/Admin.astro";
+import SareeForm from "../../components/SareeForm.astro";
+import { env } from "cloudflare:workers";
+import { getAdmin, updateSaree, setSareeStatus, listAttributes, listPhotos, addPhoto, removePhoto, movePhoto, getPrivate, setPrivate,
+  belowFloor, holdForDm, PHOTO_MAX_BYTES } from "@sy/db";
+import { SAREE_TRANSITIONS, formatSGD, cents, parseSGD, randomId, sareePrivateInput, fieldErrors, type SareeStatus } from "@sy/shared";
+import { guard, allowed, form, errText, dmy } from "../../lib/guard.ts";
+import { parseSareeForm } from "../../lib/forms.ts";
+import { inspectWebp } from "../../lib/webp.ts";
+
+const g = guard(Astro, "inventory.read"); if (g) return g;
+const id = Astro.params.id ?? "";
+const actor = Astro.locals.staff.id;
+let saree = await getAdmin(env.DB, id);
+if (!saree) return new Response("Not found", { status: 404 });
+const canWrite = allowed(Astro, "inventory.write");
+const canCost = allowed(Astro, "inventory.cost.read") && Astro.locals.steppedUp;
+let error: string | null = null;
+let errors: Record<string, string> = {};
+let values: Record<string, string | number | null> = { ...saree, priceSGD: (saree.priceCents / 100).toFixed(2) };
+const back = (ok: string) => Astro.redirect(`/inventory/${id}?ok=${ok}`, 303);
+
+if (Astro.request.method === "POST") {
+  const isUpload = (Astro.request.headers.get("content-type") ?? "").startsWith("multipart/");
+  const fd = isUpload ? await Astro.request.formData() : null;
+  const f = fd ? Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === "string")) as Record<string, string> : await form(Astro.request);
+  const need = (a: Parameters<typeof guard>[1]) => guard(Astro, a);
+  try {
+    switch (f.intent) {
+      case "save": {
+        const r = need("inventory.write"); if (r) return r;
+        values = f;
+        const p = parseSareeForm(f);
+        if (!p.ok) { errors = p.errors; error = "Please fix the highlighted fields."; break; }
+        if (await belowFloor(env.DB, id, p.data.priceCents) && !(allowed(Astro, "inventory.cost.write") && f.belowFloorOk === "1")) {
+          error = allowed(Astro, "inventory.cost.write") ? "This price is below the floor price. Tick the box to confirm." : "This price is below the minimum allowed. Ask the owner.";
+          break;
+        }
+        await updateSaree(env.DB, actor, id, Number(f.version), p.data);
+        return back("saved");
+      }
+      case "status": {
+        const r = need("inventory.write"); if (r) return r;
+        await setSareeStatus(env.DB, actor, id, f.to as SareeStatus, (f.reason ?? "").slice(0, 200));
+        return back("status");
+      }
+      case "photo": {
+        const r = need("inventory.write"); if (r) return r;
+        const file = fd?.get("photo");
+        if (!(file instanceof File) || file.size > PHOTO_MAX_BYTES) { error = "Photo must be a WebP under 2 MB."; break; }
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const info = inspectWebp(bytes);
+        if (!info) { error = "That file is not a clean WebP photo."; break; }
+        const key = `p/${id}/${randomId()}.webp`;
+        await env.PHOTOS.put(key, bytes, { httpMetadata: { contentType: "image/webp" } });
+        try {
+          await addPhoto(env.DB, actor, { sareeId: id, key, alt: (f.alt ?? "").slice(0, 200), width: info.width, height: info.height, bytes: bytes.length });
+        } catch (e) { await env.PHOTOS.delete(key); throw e; }
+        return back("photo");
+      }
+      case "photo-remove": {
+        const r = need("inventory.write"); if (r) return r;
+        const key = await removePhoto(env.DB, actor, f.photo ?? "");
+        if (key) await env.PHOTOS.delete(key);
+        return back("removed");
+      }
+      case "photo-move": {
+        const r = need("inventory.write"); if (r) return r;
+        await movePhoto(env.DB, f.photo ?? "", Math.max(0, Math.min(20, Number(f.sort) || 0)));
+        return back("saved");
+      }
+      case "cost": {
+        const r = need("inventory.cost.write"); if (r) return r;
+        let costCents = NaN;
+        try { costCents = parseSGD(f.costSGD ?? ""); } catch { /* invalid */ }
+        const p = sareePrivateInput.safeParse({ costCents, supplier: f.supplier ?? "", notes: f.notes ?? "" });
+        if (!p.success) { errors = fieldErrors(p.error); error = "Check the cost fields."; break; }
+        await setPrivate(env.DB, actor, id, p.data);
+        return back("saved");
+      }
+      case "hold": {
+        const r = need("inventory.write"); if (r) return r;
+        await holdForDm(env.DB, actor, id, Number(f.hours), f.note ?? "");
+        return back("held");
+      }
+      default: error = "Unknown action.";
+    }
+  } catch (e) { error = errText(e); }
+  saree = (await getAdmin(env.DB, id)) ?? saree;
+}
+
+const [attrs, photos, priv] = await Promise.all([listAttributes(env.DB), listPhotos(env.DB, id), canCost ? getPrivate(env.DB, id) : null]);
+const next = SAREE_TRANSITIONS[saree.status].filter((s) => s !== "reserved");
+const LABEL: Partial<Record<SareeStatus, string>> = { available: "Publish (available)", coming_soon: "Publish as coming soon", withdrawn: "Withdraw", returned: "Mark returned" };
+---
+<Admin title={`${saree.sku} · ${saree.title}`} error={error}>
+  <p class="actions"><span class:list={["badge", saree.status]}>{saree.status}</span><span class="muted small">Updated {dmy(saree.updatedAt)}</span>
+    {saree.publishedAt && ["available", "reserved", "sold", "coming_soon"].includes(saree.status) && <span class="small mono">/saree/{saree.slug}</span>}</p>
+
+  {canWrite && next.length > 0 && (
+    <div class="card">
+      <h2>Status</h2>
+      {saree.status === "draft" && photos.length === 0 && <p class="muted small">Tip: add at least one photo before publishing.</p>}
+      <div class="actions">{next.map((to) => (
+        <form method="post" class="inline"><input type="hidden" name="intent" value="status" /><input type="hidden" name="to" value={to} />
+          <button class:list={["btn", { danger: to === "withdrawn", outline: to !== "available" && to !== "withdrawn" }]} type="submit" data-confirm={to === "withdrawn" ? "Withdraw this piece? It disappears from the shop." : undefined}>{LABEL[to] ?? to}</button></form>
+      ))}</div>
+    </div>
+  )}
+
+  <form method="post" class="card">
+    <h2>Details</h2>
+    <input type="hidden" name="intent" value="save" /><input type="hidden" name="version" value={saree.version} />
+    <SareeForm values={values} errors={errors} attrs={attrs} />
+    {allowed(Astro, "inventory.cost.write") && <label class="check"><input type="checkbox" name="belowFloorOk" value="1" /> I confirm a price below the floor price</label>}
+    {canWrite && <div class="actions"><button class="btn" type="submit">Save</button></div>}
+  </form>
+
+  <div class="card">
+    <h2>Photos ({photos.length} of 7)</h2>
+    <p class="muted small">Order: full drape, pallu, border, body, pleats, blouse piece, zari close-up. Photos are resized in your browser and location data is removed.</p>
+    <div class="thumbs">{photos.map((p, i) => (
+      <figure>
+        <img src={`/img/${p.key}`} alt={p.alt || `Photo ${i + 1}`} width={p.width} height={p.height} loading="lazy" />
+        {canWrite && <div class="actions">
+          {i > 0 && <form method="post" class="inline"><input type="hidden" name="intent" value="photo-move" /><input type="hidden" name="photo" value={p.id} /><input type="hidden" name="sort" value={i - 1} /><button class="btn outline" type="submit" aria-label={`Move photo ${i + 1} earlier`}>←</button></form>}
+          <form method="post" class="inline"><input type="hidden" name="intent" value="photo-remove" /><input type="hidden" name="photo" value={p.id} /><button class="btn outline" type="submit" data-confirm="Remove this photo?" aria-label={`Remove photo ${i + 1}`}>✕</button></form>
+        </div>}
+      </figure>
+    ))}</div>
+    {canWrite && photos.length < 7 && (
+      <form method="post" enctype="multipart/form-data" data-photo-upload>
+        <input type="hidden" name="intent" value="photo" />
+        <label for="photo">Add a photo</label><input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/heic" required />
+        <label for="alt">Describe the photo <span class="hint">for people using screen readers, e.g. "Pallu with gold zari peacocks"</span></label><input id="alt" name="alt" maxlength="200" />
+        <div class="actions"><button class="btn" type="submit">Upload</button><span data-status role="status" class="small"></span></div>
+      </form>
+    )}
+  </div>
+
+  {canWrite && saree.status === "available" && saree.location === "SG" && (
+    <form method="post" class="card">
+      <h2>Hold for a DM buyer</h2>
+      <p class="muted small">Holds this piece for someone who messaged on Instagram or WhatsApp. It shows as reserved in the shop.</p>
+      <input type="hidden" name="intent" value="hold" />
+      <div class="row">
+        <div><label for="hours">Hours</label><select id="hours" name="hours">{[2, 6, 12, 24, 48, 72].map((h) => <option selected={h === 24}>{h}</option>)}</select></div>
+        <div><label for="note">Note <span class="hint">no names or phone numbers</span></label><input id="note" name="note" maxlength="200" placeholder="e.g. IG DM, paying tonight" /></div>
+      </div>
+      <div class="actions"><button class="btn outline" type="submit">Hold</button></div>
+    </form>
+  )}
+
+  {allowed(Astro, "inventory.cost.read") && (
+    <div class="card private">
+      <h2>Cost and floor price (owner only)</h2>
+      {!canCost ? <p><a class="btn outline" href={`/stepup?${new URLSearchParams({ next: `/inventory/${id}` })}`}>Enter code to view</a></p> : (
+        <>
+          {priv ? <p>Cost {formatSGD(cents(priv.costCents))} · Floor {formatSGD(priv.floorCents)} · Lowest safe discount {formatSGD(priv.safeDiscountCents)}</p> : <p class="muted">No cost recorded yet.</p>}
+          {allowed(Astro, "inventory.cost.write") && (
+            <form method="post">
+              <input type="hidden" name="intent" value="cost" />
+              <div class="row">
+                <div><label for="costSGD">Cost (S$)</label><input id="costSGD" name="costSGD" inputmode="decimal" value={priv ? (priv.costCents / 100).toFixed(2) : ""} required /></div>
+                <div><label for="supplier">Supplier</label><input id="supplier" name="supplier" maxlength="120" value={priv?.supplier ?? ""} /></div>
+              </div>
+              <label for="notes">Private notes</label><textarea id="notes" name="notes" maxlength="2000">{priv?.notes ?? ""}</textarea>
+              <div class="actions"><button class="btn" type="submit">Save cost</button></div>
+            </form>
+          )}
+        </>
+      )}
+    </div>
+  )}
+</Admin>
