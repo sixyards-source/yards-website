@@ -17,6 +17,8 @@ Legend: done, partial, todo, n/a. Control ids follow the master prompt §4.
 | S20 | 2FA, branch protection | partial | branch protection is paid on private repos (DECISIONS 005) |
 | S21 | DNSSEC, CAA, WAF | todo | needs DNS/zone edit token |
 | S22 | Supply chain | done | lockfile, `npm ci`, audit, osv-scanner, gitleaks, Semgrep, Dependabot |
-| S30 | No trackers | done | no third-party requests |
+| S30 | No trackers | done | no third-party requests; e2e fails on any external request |
+| S31 | Prelaunch gate | done | `LAUNCHED=false` serves only Coming soon; e2e covers it |
+| S32 | Accessibility | partial | axe in e2e (WCAG 2.2 AA, serious/critical fail) |
 
 Accepted risks: none yet.

@@ -1,0 +1,22 @@
+---
+/** Inline SVG icons (decorative; buttons carry their own labels). */
+export type IconName = "menu" | "search" | "heart" | "bag" | "close" | "user" | "whatsapp" | "instagram" | "copy" | "share" | "truck" | "lock" | "filter" | "chevron";
+interface Props { name: IconName; }
+const { name } = Astro.props;
+---
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+  {name === "menu" && <path d="M3 6h18M3 12h18M3 18h18" />}
+  {name === "search" && <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>}
+  {name === "heart" && <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" />}
+  {name === "bag" && <><path d="M5 8h14l-1 12H6L5 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></>}
+  {name === "close" && <path d="M6 6l12 12M18 6 6 18" />}
+  {name === "user" && <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>}
+  {name === "whatsapp" && <><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7L4 20Z" /><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-2-2l.8-1-1-2L9 9.5Z" /></>}
+  {name === "instagram" && <><rect x="4" y="4" width="16" height="16" rx="4" /><circle cx="12" cy="12" r="3.5" /><circle cx="17" cy="7" r=".6" /></>}
+  {name === "copy" && <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></>}
+  {name === "share" && <><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="6" r="2.5" /><circle cx="18" cy="18" r="2.5" /><path d="m8.2 10.8 7.6-3.6M8.2 13.2l7.6 3.6" /></>}
+  {name === "truck" && <><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7" /><circle cx="7" cy="18" r="1.8" /><circle cx="17" cy="18" r="1.8" /></>}
+  {name === "lock" && <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>}
+  {name === "filter" && <path d="M4 6h16M7 12h10M10 18h4" />}
+  {name === "chevron" && <path d="m9 6 6 6-6 6" />}
+</svg>

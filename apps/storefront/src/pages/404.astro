@@ -1,0 +1,11 @@
+---
+import Shop from "../layouts/Shop.astro";
+Astro.response.status = 404;
+---
+<Shop title="Page not found" description="This page could not be found." noindex>
+  <div class="container empty">
+    <h1>We couldn't find that page</h1>
+    <p>The saree may have found its home, or the link has changed.</p>
+    <p class="hero-actions" ><a class="btn" href="/shop">Browse sarees</a><a class="btn btn-outline" href="/">Home</a></p>
+  </div>
+</Shop>

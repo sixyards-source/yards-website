@@ -1,0 +1,82 @@
+/* Design tokens. Components use only these variables, never raw values.
+   Direction A ("Heritage") is the default until the owner locks a direction on /design. */
+:root,
+[data-theme="heritage"] {
+  --c-bg: #faf6f0;
+  --c-surface: #ffffff;
+  --c-surface-2: #f3ece2;
+  --c-text: #2b1f1f;
+  --c-muted: #6b5a55;
+  --c-accent: #7f0000;          /* sampled from the logo */
+  --c-accent-text: #ffffff;
+  --c-accent-soft: #f4e6e2;
+  --c-gold: #a8834f;            /* darkened logo gold, AA on --c-bg for large text */
+  --c-border: #e4d9cc;
+  --c-success: #1f6b3a;
+  --c-warning: #8a5a00;
+  --c-error: #a4161a;
+  --f-heading: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --f-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --heading-weight: 500;
+}
+[data-theme="gallery"] {
+  --c-bg: #ffffff;
+  --c-surface: #ffffff;
+  --c-surface-2: #f6f4f1;
+  --c-text: #1d1a19;
+  --c-muted: #5f5a57;
+  --c-accent: #7f0000;
+  --c-accent-text: #ffffff;
+  --c-accent-soft: #f7ebe8;
+  --c-gold: #96733f;
+  --c-border: #e7e3de;
+  --f-heading: "Fraunces", Georgia, serif;
+  --f-body: "Source Sans 3", system-ui, sans-serif;
+  --heading-weight: 400;
+}
+[data-theme="warm"] {
+  --c-bg: #f3ede4;
+  --c-surface: #fbf8f3;
+  --c-surface-2: #ebe2d5;
+  --c-text: #2e2420;
+  --c-muted: #6a5b52;
+  --c-accent: #6e0b14;
+  --c-accent-text: #fbf3e9;
+  --c-accent-soft: #eddcd4;
+  --c-gold: #8f6c3b;
+  --c-border: #dccfbe;
+  --f-heading: "EB Garamond", Georgia, serif;
+  --f-body: "DM Sans", system-ui, sans-serif;
+  --heading-weight: 500;
+}
+:root {
+  /* type scale (1.2 minor third), mobile first */
+  --t-xs: 0.75rem;
+  --t-sm: 0.875rem;
+  --t-md: 1rem;
+  --t-lg: 1.2rem;
+  --t-xl: 1.44rem;
+  --t-2xl: 1.728rem;
+  --t-3xl: 2.074rem;
+  --t-4xl: 2.488rem;
+  /* spacing (4 px steps) */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px;
+  --s-8: 32px; --s-10: 40px; --s-12: 48px; --s-16: 64px; --s-20: 80px;
+  --radius: 8px;
+  --radius-pill: 999px;
+  --border: 1px solid var(--c-border);
+  --elev-1: 0 1px 2px rgb(0 0 0 / 0.06);
+  --elev-2: 0 8px 24px rgb(0 0 0 / 0.10);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --container: 1200px;
+  --gutter: 16px;
+  --tap: 44px;
+  --header-h: 60px;
+}
+@media (min-width: 768px) {
+  :root { --gutter: 24px; --t-3xl: 2.488rem; --t-4xl: 3.2rem; --header-h: 68px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur: 0ms; }
+}

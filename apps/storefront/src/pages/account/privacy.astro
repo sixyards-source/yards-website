@@ -1,0 +1,15 @@
+---
+import Shop from "../../layouts/Shop.astro";
+---
+<Shop title="Privacy and data" description="Manage your data." noindex>
+  <div class="container section">
+    <nav class="account-nav" aria-label="Account"><a href="/account/orders">Orders</a><a href="/account/wishlist">Wishlist</a><a href="/account/addresses">Addresses</a><a href="/account/privacy" aria-current="page">Privacy and data</a></nav>
+    <h1>Privacy and data</h1>
+    <div class="panel stack">
+      <label class="check"><input type="checkbox" disabled /><span>Send me news about new arrivals. Off by default.</span></label>
+      <p><button class="btn btn-outline" type="button" disabled aria-disabled="true">Download my data</button></p>
+      <p><button class="btn btn-outline" type="button" disabled aria-disabled="true">Delete my account</button></p>
+      <p class="small muted">Invoices are kept for the period the law requires, even after deletion.</p>
+    </div>
+  </div>
+</Shop>

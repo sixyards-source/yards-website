@@ -1,0 +1,25 @@
+---
+import Shop from "../layouts/Shop.astro";
+---
+<Shop title="Your bag" description="Your bag at Six Yards by Shraddha." noindex>
+  <div class="container section">
+    <h1>Your bag</h1>
+    <div class="two-col">
+      <div data-bag-page>
+        <p class="muted">Each saree is one of a kind. When you reserve, we hold it for you for 2 hours while you pay by PayNow.</p>
+        <div class="panel" data-bag-list>
+          <p class="empty-bag">Your bag is empty. <a href="/shop">Browse sarees</a></p>
+        </div>
+      </div>
+      <aside class="summary" aria-label="Order summary">
+        <h2>Summary</h2>
+        <dl>
+          <dt>Shipping in Singapore</dt><dd>Free</dd>
+          <dt class="total">Total</dt><dd class="total">Calculated at reservation</dd>
+        </dl>
+        <p class="small muted">Prices are checked again on our side when you reserve.</p>
+        <a class="btn btn-block" href="/checkout">Reserve and check out</a>
+      </aside>
+    </div>
+  </div>
+</Shop>

@@ -1,0 +1,7 @@
+---
+import { STATUS_LABEL, type Status } from "../data/catalogue.ts";
+interface Props { status: Status; }
+const { status } = Astro.props;
+const cls = { available: "badge-available", reserved: "badge-reserved", sold: "badge-sold", coming_soon: "badge-coming" }[status];
+---
+<span class:list={["badge", cls]}>{STATUS_LABEL[status]}</span>

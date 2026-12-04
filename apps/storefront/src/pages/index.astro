@@ -1,16 +1,74 @@
 ---
 import { env } from "cloudflare:workers";
 import Base from "../layouts/Base.astro";
+import Shop from "../layouts/Shop.astro";
 import ComingSoon from "../components/ComingSoon.astro";
+import ProductCard from "../components/ProductCard.astro";
+import Photo from "../components/Photo.astro";
+import { SAREES, FILTERS } from "../data/catalogue.ts";
 
 const launched = env.LAUNCHED === "true";
+const latest = SAREES.filter((s) => s.status === "available").slice(0, 8);
+const hero = latest[0];
+const q = (key: string, v: string) => `/shop?${new URLSearchParams({ [key]: v })}`;
 ---
-{launched ? (
-  <Base title="Six Yards by Shraddha — Handcrafted sarees in Singapore" description="One-of-one handcrafted sarees in Singapore. Free shipping. Pay by PayNow.">
-    <main><h1>Six Yards by Shraddha</h1><p>Shop coming in Step 1.</p></main>
-  </Base>
-) : (
+{!launched ? (
   <Base title="Six Yards by Shraddha — Coming soon" description="Six Yards by Shraddha: handcrafted sarees in Singapore. Our website is coming soon.">
     <ComingSoon />
   </Base>
+) : (
+  <Shop title="Six Yards by Shraddha — Handcrafted sarees in Singapore" description="One-of-one handcrafted sarees, chosen in India and shipped free across Singapore. Reserve online and pay by PayNow.">
+    <section class="container hero">
+      <div>
+        <p class="eyebrow">Just in</p>
+        <h1>Handcrafted sarees, one of each.</h1>
+        <p class="muted">Every piece is chosen by hand and photographed as it is. When it is gone, it is gone. Free shipping across Singapore.</p>
+        <div class="hero-actions">
+          <a class="btn" href="/shop?sort=newest">See new arrivals</a>
+          <a class="btn btn-outline" href="/how-to-order">How ordering works</a>
+        </div>
+      </div>
+      {hero && <a href={`/saree/${hero.slug}`} aria-label={`Latest piece: ${hero.title}`}><Photo label={`Latest piece: ${hero.sku}`} eager /></a>}
+    </section>
+
+    <section class="container section">
+      <div class="section-head"><h2>Shop by type</h2><a href="/shop">All sarees</a></div>
+      <div class="tiles">
+        {FILTERS.type.slice(0, 4).map((t) => <a class="tile" href={q("type", t)}><Photo label={t} /><span>{t}</span></a>)}
+      </div>
+    </section>
+
+    <section class="container section">
+      <div class="section-head"><h2>New arrivals</h2><a href="/shop?sort=newest">See all</a></div>
+      <div class="grid wide">{latest.map((s) => <ProductCard saree={s} />)}</div>
+    </section>
+
+    <section class="container section">
+      <div class="section-head"><h2>Shop by occasion</h2></div>
+      <div class="chips">{FILTERS.occasion.map((o) => <a class="chip" href={q("occasion", o)}>{o}</a>)}</div>
+    </section>
+
+    <section class="container section">
+      <h2>How it works</h2>
+      <ol class="how">
+        <li><h3>Browse</h3><p class="muted">Real photos of each piece, with fabric, weave and size.</p></li>
+        <li><h3>Reserve</h3><p class="muted">Reserving holds the saree for you while you pay. No one else can buy it.</p></li>
+        <li><h3>Pay by PayNow</h3><p class="muted">Scan the QR with your banking app. We confirm your payment by hand.</p></li>
+        <li><h3>Delivered free</h3><p class="muted">Packed with care and shipped free anywhere in Singapore.</p></li>
+      </ol>
+    </section>
+
+    <section class="container section story">
+      <Photo label="Owner photo (to be supplied)" wide />
+      <div>
+        <p class="eyebrow">Our story</p>
+        <h2>Six yards, chosen one by one</h2>
+        <p class="muted">Placeholder: the owner's short story goes here, in her own words.</p>
+        <a class="btn btn-outline" href="/about">Read more</a>
+        <p class="share">
+          <a href="https://wa.me/6565564354">Questions? WhatsApp +65 6556 4354</a>
+        </p>
+      </div>
+    </section>
+  </Shop>
 )}

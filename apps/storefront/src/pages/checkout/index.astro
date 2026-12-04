@@ -1,0 +1,38 @@
+---
+import Shop from "../../layouts/Shop.astro";
+---
+<Shop title="Checkout" description="Checkout at Six Yards by Shraddha." noindex>
+  <div class="container section">
+    <h1>Checkout</h1>
+    <ol class="steps">
+      <li class="done">Sign in</li>
+      <li aria-current="step">Delivery</li>
+      <li>Review</li>
+      <li>Pay</li>
+    </ol>
+    <div class="two-col">
+      <form class="panel" method="post" action="/checkout/pay" novalidate>
+        <p class="notice">Design preview. Orders open with Step 4; nothing you type here is sent or stored.</p>
+        <h2>Delivery details</h2>
+        <div class="form-grid two">
+          <div class="field"><label for="name">Full name</label><input id="name" name="name" type="text" autocomplete="name" required maxlength="80" /></div>
+          <div class="field"><label for="phone">Mobile number</label><input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required pattern="[89][0-9]{7}" maxlength="8" aria-describedby="phone-hint" /><span class="hint" id="phone-hint">8 digits, for delivery updates by WhatsApp</span></div>
+        </div>
+        <div class="field"><label for="address1">Address</label><input id="address1" name="address1" type="text" autocomplete="address-line1" required maxlength="120" /></div>
+        <div class="form-grid two">
+          <div class="field"><label for="unit">Unit number (optional)</label><input id="unit" name="unit" type="text" autocomplete="address-line2" maxlength="20" placeholder="#05-12" /></div>
+          <div class="field"><label for="postal">Postal code</label><input id="postal" name="postal" type="text" autocomplete="postal-code" inputmode="numeric" required pattern="[0-9]{6}" maxlength="6" aria-describedby="postal-hint" /><span class="hint" id="postal-hint">6 digits. We deliver in Singapore only.</span></div>
+        </div>
+        <div class="field"><label for="note">Delivery note (optional)</label><textarea id="note" name="note" maxlength="300"></textarea></div>
+        <label class="check"><input type="checkbox" name="news" value="1" /><span>Send me news about new arrivals (optional). You can stop any time.</span></label>
+        <button class="btn btn-block" type="submit" disabled aria-disabled="true">Continue to review</button>
+      </form>
+      <aside class="summary" aria-label="Order summary">
+        <h2>Summary</h2>
+        <div data-bag-list><p class="empty-bag muted">Your bag is empty.</p></div>
+        <dl><dt>Shipping</dt><dd>Free</dd></dl>
+        <p class="small muted">Your saree is held for 2 hours from the moment you reserve.</p>
+      </aside>
+    </div>
+  </div>
+</Shop>

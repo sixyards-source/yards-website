@@ -1,0 +1,8 @@
+---
+/** Photo slot. Until the owner's real photos exist, shows a labelled placeholder (never stock or invented images). */
+interface Props { label: string; wide?: boolean; src?: string; alt?: string; width?: number; height?: number; eager?: boolean; }
+const { label, wide = false, src, alt = "", width = 800, height = 1000, eager = false } = Astro.props;
+---
+{src
+  ? <img src={src} alt={alt} width={width} height={height} loading={eager ? "eager" : "lazy"} decoding="async" class:list={["photo", { "ph-wide": wide }]} />
+  : <div class:list={["ph", { "ph-wide": wide }]} role="img" aria-label={label}><span aria-hidden="true">{label}</span></div>}

@@ -1,0 +1,14 @@
+---
+import Shop from "../../layouts/Shop.astro";
+---
+<Shop title="Orders" description="Your orders." noindex>
+  <div class="container section">
+    <nav class="account-nav" aria-label="Account"><a href="/account/orders" aria-current="page">Orders</a><a href="/account/wishlist">Wishlist</a><a href="/account/addresses">Addresses</a><a href="/account/privacy">Privacy and data</a></nav>
+    <h1>Orders</h1>
+    <p class="notice">Design preview with example data.</p>
+    <div class="panel">
+      <div class="order-row"><div><strong>Order SY-DEMO-0001</strong><br /><span class="small muted">04-12-2026 · Sample Banarasi saree 1</span></div><div><span class="badge badge-reserved">Awaiting payment</span></div></div>
+      <div class="order-row"><div><strong>Order SY-DEMO-0002</strong><br /><span class="small muted">20-11-2026 · Sample Chanderi saree 3</span></div><div><span class="badge badge-available">Delivered</span></div></div>
+    </div>
+  </div>
+</Shop>

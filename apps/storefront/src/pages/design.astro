@@ -1,0 +1,31 @@
+---
+import Shop from "../layouts/Shop.astro";
+import Photo from "../components/Photo.astro";
+import "../styles/fonts-design.css";
+const themes = [
+  { id: "heritage", name: "A · Heritage", fonts: "Cormorant Garamond + Inter", note: "Warm off-white, logo maroon, classic serif. Closest to the Coming soon page." },
+  { id: "gallery", name: "B · Gallery", fonts: "Fraunces + Source Sans 3", note: "Pure white, lots of space, photos lead. Feels like a boutique." },
+  { id: "warm", name: "C · Warm", fonts: "EB Garamond + DM Sans", note: "Sand background, deeper maroon, softer contrast. Feels handmade." },
+] as const;
+---
+<Shop title="Design directions" description="Theme directions for review." noindex>
+  <div class="container section">
+    <h1>Pick a direction</h1>
+    <p class="muted">Three directions from the logo's maroon and gold. The owner picks one, gives two rounds of changes, then it is locked.</p>
+    <div class="theme-board">
+      {themes.map((t) => (
+        <section class="theme-sample" data-theme={t.id} aria-labelledby={`t-${t.id}`}>
+          <p class="eyebrow">{t.fonts}</p>
+          <h2 id={`t-${t.id}`}>{t.name}</h2>
+          <p class="muted small">{t.note}</p>
+          <div class="swatches" aria-hidden="true"><span class="swatch sw-bg"></span><span class="swatch sw-surface"></span><span class="swatch sw-text"></span><span class="swatch sw-accent"></span><span class="swatch sw-gold"></span></div>
+          <Photo label="Saree photo" />
+          <h3>Silk blend Banarasi</h3>
+          <p class="price">S$98.00 <span class="badge badge-available">Available</span></p>
+          <p class="small">Free shipping in Singapore. Pay by PayNow.</p>
+          <p class="share"><a class="btn" href="#">Reserve</a><a class="btn btn-outline" href="#">Ask on WhatsApp</a></p>
+        </section>
+      ))}
+    </div>
+  </div>
+</Shop>

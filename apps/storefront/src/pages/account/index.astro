@@ -1,0 +1,19 @@
+---
+import Shop from "../../layouts/Shop.astro";
+import Icon from "../../components/Icon.astro";
+---
+<Shop title="Sign in" description="Sign in to your Six Yards account." noindex>
+  <div class="container section">
+    <div class="panel prose">
+      <h1>Sign in</h1>
+      <p class="notice">Design preview. Accounts open with Step 3.</p>
+      <p>No passwords. Use a passkey (your phone's fingerprint or face unlock) or your Google account.</p>
+      <p><button class="btn btn-block" type="button" disabled aria-disabled="true"><Icon name="lock" />Continue with a passkey</button></p>
+      <p><button class="btn btn-outline btn-block" type="button" disabled aria-disabled="true">Continue with Google</button></p>
+      <p class="small muted">By continuing you agree to our <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a>. We never sell your data.</p>
+    </div>
+    <nav class="account-nav section" aria-label="Account">
+      <a href="/account/orders">Orders</a><a href="/account/wishlist">Wishlist</a><a href="/account/addresses">Addresses</a><a href="/account/privacy">Privacy and data</a>
+    </nav>
+  </div>
+</Shop>

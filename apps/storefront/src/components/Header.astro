@@ -1,0 +1,84 @@
+---
+import Icon from "./Icon.astro";
+import { FILTERS } from "../data/catalogue.ts";
+const shopBy = [
+  { title: "Type", key: "type", values: FILTERS.type },
+  { title: "Occasion", key: "occasion", values: FILTERS.occasion },
+  { title: "Fabric", key: "fabric", values: FILTERS.fabric },
+  { title: "Colour", key: "bodyColour", values: FILTERS.bodyColour.slice(0, 6) },
+] as const;
+const q = (key: string, v: string) => `/shop?${new URLSearchParams({ [key]: v })}`;
+---
+<a class="skip-link" href="#main">Skip to content</a>
+<p class="strip">Free shipping across Singapore · Every saree is one of a kind</p>
+<header class="header">
+  <div class="container header-inner">
+    <button class="icon-btn menu-toggle" type="button" data-open="nav-drawer" aria-label="Open menu" aria-controls="nav-drawer"><Icon name="menu" /></button>
+    <a class="brand" href="/">
+      <img src="/logo.webp" width="400" height="400" alt="" />
+      <span>Six Yards</span>
+      <span class="visually-hidden">by Shraddha, home</span>
+    </a>
+    <nav aria-label="Main" class="nav-wrap">
+      <ul class="nav">
+        <li><a href="/shop?sort=newest">New arrivals</a></li>
+        <li>
+          <a href="/shop">Shop</a>
+          <div class="mega">
+            {shopBy.map((g) => (
+              <div>
+                <h3>{g.title}</h3>
+                <ul>{g.values.map((v) => <li><a href={q(g.key, v)}>{v}</a></li>)}</ul>
+              </div>
+            ))}
+          </div>
+        </li>
+        <li><a href={q("occasion", "Wedding")}>Wedding</a></li>
+        <li><a href="/about">Our story</a></li>
+        <li><a href="/how-to-order">How to order</a></li>
+      </ul>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-btn" type="button" data-open="search-drawer" aria-label="Search" aria-controls="search-drawer"><Icon name="search" /></button>
+      <a class="icon-btn" href="/account/wishlist" aria-label="Wishlist"><Icon name="heart" /><span class="count" data-count="wish"></span></a>
+      <button class="icon-btn" type="button" data-open="bag-drawer" aria-label="Bag" aria-controls="bag-drawer"><Icon name="bag" /><span class="count" data-count="bag"></span></button>
+    </div>
+  </div>
+</header>
+
+<dialog class="drawer" id="nav-drawer" data-side="left" aria-labelledby="nav-drawer-title">
+  <div class="drawer-head"><h2 id="nav-drawer-title">Menu</h2><button class="icon-btn" type="button" data-close aria-label="Close menu"><Icon name="close" /></button></div>
+  <div class="drawer-body mobile-nav">
+    <ul>
+      <li><a href="/shop?sort=newest">New arrivals</a></li>
+      {shopBy.map((g) => (
+        <li><details><summary>{g.title}<Icon name="chevron" /></summary><ul>{g.values.map((v) => <li><a href={q(g.key, v)}>{v}</a></li>)}</ul></details></li>
+      ))}
+      <li><a href="/about">Our story</a></li>
+      <li><a href="/how-to-order">How to order</a></li>
+      <li><a href="/account">Account</a></li>
+      <li><a href="/contact">Contact</a></li>
+    </ul>
+  </div>
+</dialog>
+
+<dialog class="drawer" id="search-drawer" data-side="right" aria-labelledby="search-title">
+  <div class="drawer-head"><h2 id="search-title">Search</h2><button class="icon-btn" type="button" data-close aria-label="Close search"><Icon name="close" /></button></div>
+  <div class="drawer-body">
+    <form class="search-form" action="/shop" method="get" role="search">
+      <label class="visually-hidden" for="q">Search sarees</label>
+      <input id="q" name="q" type="search" placeholder="Fabric, colour or SKU" maxlength="80" autocomplete="off" />
+      <button class="btn" type="submit">Search</button>
+    </form>
+    <p class="small muted">Try “Banarasi”, “green” or “SY-2026-001”.</p>
+  </div>
+</dialog>
+
+<dialog class="drawer" id="bag-drawer" data-side="right" aria-labelledby="bag-title">
+  <div class="drawer-head"><h2 id="bag-title">Your bag</h2><button class="icon-btn" type="button" data-close aria-label="Close bag"><Icon name="close" /></button></div>
+  <div class="drawer-body" data-bag-list>
+    <p class="empty-bag muted">Your bag is empty. Each saree is one of a kind, so reserving holds it for you while you pay.</p>
+  </div>
+  <div class="drawer-foot"><a class="btn btn-block" href="/bag">View bag and reserve</a></div>
+</dialog>
+<div class="toast-region" aria-live="polite" data-toasts></div>

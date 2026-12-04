@@ -14,6 +14,9 @@ Rule: every direct dependency is justified here, pinned exactly, released at lea
 | eslint, @eslint/js, typescript-eslint, eslint-plugin-security | dev | Lint and security bans (S8) | MIT/Apache-2.0 |
 | prettier | dev | Formatting | MIT |
 | @astrojs/check | dev | Type-check .astro files | MIT |
+| @fontsource-variable/* (6) | storefront | Self-hosted fonts, no Google Fonts request (S30) | OFL-1.1 |
+| @playwright/test | dev | End-to-end tests at 390 px and 1280 px | Apache-2.0 |
+| @axe-core/playwright | dev | Accessibility checks in e2e | MPL-2.0 |
 
 Overrides: `ws@8.23.0` (fixes GHSA-37g9-w4hg-h9qr in local dev tooling).
 `legacy-peer-deps=true` works around an npm 10 resolver crash on vitest's optional browser peer.

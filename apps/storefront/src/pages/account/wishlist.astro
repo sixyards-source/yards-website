@@ -1,0 +1,14 @@
+---
+import Shop from "../../layouts/Shop.astro";
+---
+<Shop title="Wishlist" description="Your saved sarees." noindex>
+  <div class="container section">
+    <nav class="account-nav" aria-label="Account"><a href="/account/orders">Orders</a><a href="/account/wishlist" aria-current="page">Wishlist</a><a href="/account/addresses">Addresses</a><a href="/account/privacy">Privacy and data</a></nav>
+    <h1>Wishlist</h1>
+    <p class="small muted">Saved on this device. Sign in to keep it across devices (from Step 3).</p>
+    <div data-wishlist>
+      <div class="grid wide"></div>
+      <div class="empty" data-wish-empty><h2>Nothing saved yet</h2><p>Tap the heart on any saree to keep it here.</p><a class="btn btn-outline" href="/shop">Browse sarees</a></div>
+    </div>
+  </div>
+</Shop>

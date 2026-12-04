@@ -1,0 +1,14 @@
+---
+import Shop from "./Shop.astro";
+import Breadcrumbs from "../components/Breadcrumbs.astro";
+interface Props { title: string; description: string; draft?: boolean; }
+const { title, description, draft = true } = Astro.props;
+---
+<Shop title={title} description={description}>
+  <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: title }]} />
+  <article class="container prose">
+    <h1>{title}</h1>
+    {draft && <p class="notice">Draft wording. The owner will confirm or replace this text before launch.</p>}
+    <slot />
+  </article>
+</Shop>

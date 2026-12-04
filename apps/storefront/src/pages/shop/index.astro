@@ -1,0 +1,98 @@
+---
+import Shop from "../../layouts/Shop.astro";
+import ProductCard from "../../components/ProductCard.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import Icon from "../../components/Icon.astro";
+import { SAREES, FILTERS, FILTER_LABELS, PRICE_BANDS, type FilterKey } from "../../data/catalogue.ts";
+import { applyQuery, parseQuery, withParam, PAGE_SIZE } from "../../lib/query.ts";
+
+const query = parseQuery(Astro.url.searchParams);
+const results = applyQuery(SAREES, query);
+const pages = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
+const page = Math.min(query.page, pages);
+const shown = results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+const active = (Object.entries(query.filters) as [FilterKey, string[]][]).flatMap(([k, vs]) => vs.map((v) => ({ k, v })));
+const keys = Object.keys(FILTERS) as FilterKey[];
+const title = query.filters.type?.length === 1 ? `${query.filters.type[0]} sarees` : query.q ? `Search: ${query.q}` : "All sarees";
+const pageUrl = (n: number) => { const u = new URL(Astro.url); u.searchParams.set("page", String(n)); return `${u.pathname}${u.search}`; };
+Astro.response.headers.set("cache-control", "public, max-age=60");
+---
+<Shop title={title} description="Browse one-of-one handcrafted sarees in Singapore by type, fabric, colour, occasion and price." noindex={Astro.url.search.length > 0 && !query.filters.type}>
+  <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: title }]} />
+  <div class="container">
+    <h1>{title}</h1>
+    <div class="toolbar">
+      <p class="muted small" aria-live="polite">{results.length} {results.length === 1 ? "saree" : "sarees"}</p>
+      <div class="share">
+        <button class="btn btn-outline filter-open" type="button" data-open="filter-drawer" aria-controls="filter-drawer"><Icon name="filter" />Filter</button>
+        <form method="get" action="/shop">
+          {[...Astro.url.searchParams.entries()].filter(([k]) => k !== "sort" && k !== "page").map(([k, v]) => <input type="hidden" name={k} value={v} />)}
+          <label class="visually-hidden" for="sort">Sort by</label>
+          <select id="sort" name="sort" data-autosubmit>
+            <option value="newest" selected={query.sort === "newest"}>Newest first</option>
+            <option value="price-asc" selected={query.sort === "price-asc"}>Price: low to high</option>
+            <option value="price-desc" selected={query.sort === "price-desc"}>Price: high to low</option>
+          </select>
+          <noscript><button class="btn btn-outline" type="submit">Sort</button></noscript>
+        </form>
+      </div>
+    </div>
+    {(active.length > 0 || query.band || query.available || query.q) && (
+      <div class="chips" aria-label="Active filters">
+        {active.map(({ k, v }) => <a class="chip" href={withParam(Astro.url, k, v, true)} aria-label={`Remove ${FILTER_LABELS[k]}: ${v}`}>{v} ✕</a>)}
+        {query.band && <a class="chip" href={withParam(Astro.url, "price", null)}>{PRICE_BANDS.find((b) => b.id === query.band)?.label} ✕</a>}
+        {query.available && <a class="chip" href={withParam(Astro.url, "available", null)}>Available only ✕</a>}
+        {query.q && <a class="chip" href={withParam(Astro.url, "q", null)}>“{query.q}” ✕</a>}
+        <a class="chip" href="/shop">Clear all</a>
+      </div>
+    )}
+    <div class="shop-layout">
+      <aside class="filters-aside" aria-label="Filters">
+        {keys.map((k) => (
+          <details class="filter-group" open={!!query.filters[k]}>
+            <summary>{FILTER_LABELS[k]}</summary>
+            <ul class="chips">{(FILTERS[k] as readonly string[]).map((v) => (
+              <li><a class="chip" href={withParam(Astro.url, k, v, true)} aria-current={query.filters[k]?.includes(v) ? "true" : undefined}>{query.filters[k]?.includes(v) ? "✓ " : ""}{v}</a></li>
+            ))}</ul>
+          </details>
+        ))}
+        <details class="filter-group" open={!!query.band}>
+          <summary>Price</summary>
+          <ul class="chips">{PRICE_BANDS.map((b) => <li><a class="chip" href={withParam(Astro.url, "price", query.band === b.id ? null : b.id)}>{query.band === b.id ? "✓ " : ""}{b.label}</a></li>)}</ul>
+        </details>
+        <p><a class="chip" href={withParam(Astro.url, "available", query.available ? null : "1")}>{query.available ? "✓ " : ""}Available only</a></p>
+      </aside>
+      <div>
+        {shown.length ? (
+          <div class="grid">{shown.map((s) => <ProductCard saree={s} />)}</div>
+        ) : (
+          <div class="empty"><h2>Nothing matches yet</h2><p>Try fewer filters, or ask us on WhatsApp. New pieces arrive every week.</p><a class="btn btn-outline" href="/shop">Clear filters</a></div>
+        )}
+        {pages > 1 && (
+          <nav class="pagination" aria-label="Pages">
+            {Array.from({ length: pages }, (_, i) => i + 1).map((n) => n === page ? <span aria-current="page">{n}</span> : <a href={pageUrl(n)}>{n}</a>)}
+          </nav>
+        )}
+      </div>
+    </div>
+  </div>
+
+  <dialog class="drawer" id="filter-drawer" data-side="left" aria-labelledby="filter-title">
+    <div class="drawer-head"><h2 id="filter-title">Filter</h2><button class="icon-btn" type="button" data-close aria-label="Close filters"><Icon name="close" /></button></div>
+    <div class="drawer-body">
+      {keys.map((k) => (
+        <details class="filter-group" open={!!query.filters[k]}>
+          <summary>{FILTER_LABELS[k]}</summary>
+          <ul class="chips">{(FILTERS[k] as readonly string[]).map((v) => (
+            <li><a class="chip" href={withParam(Astro.url, k, v, true)}>{query.filters[k]?.includes(v) ? "✓ " : ""}{v}</a></li>
+          ))}</ul>
+        </details>
+      ))}
+      <details class="filter-group" open={!!query.band}>
+        <summary>Price</summary>
+        <ul class="chips">{PRICE_BANDS.map((b) => <li><a class="chip" href={withParam(Astro.url, "price", query.band === b.id ? null : b.id)}>{query.band === b.id ? "✓ " : ""}{b.label}</a></li>)}</ul>
+      </details>
+    </div>
+    <div class="drawer-foot"><button class="btn btn-block" type="button" data-close>Show {results.length} sarees</button></div>
+  </dialog>
+</Shop>

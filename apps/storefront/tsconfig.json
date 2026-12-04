@@ -1,6 +1,6 @@
 {
   "extends": ["astro/tsconfigs/strictest", "../../tsconfig.base.json"],
   "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"] },
-  "include": ["src", "worker-configuration.d.ts", ".astro/types.d.ts", "astro.config.mjs"],
-  "exclude": ["dist"]
+  "include": ["src", ".astro/types.d.ts"],
+  "exclude": ["dist", "src/worker.ts", "src/server"]
 }
