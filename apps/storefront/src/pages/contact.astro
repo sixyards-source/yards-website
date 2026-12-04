@@ -1,9 +1,19 @@
 ---
 import Content from "../layouts/Content.astro";
+import EnquiryForm from "../components/EnquiryForm.astro";
+import { settings } from "../lib/data.ts";
+import { message } from "../lib/format.ts";
+const cfg = await settings();
+const ok = message(Astro.url).ok;
+const wa = cfg.whatsapp.replace(/\D/g, "");
 ---
-<Content title="Contact" description="Contact Six Yards by Shraddha on WhatsApp or Instagram." draft={false}>
+<Content title="Contact" description="Contact Six Yards by Shraddha on WhatsApp or Instagram, or book a viewing." draft={false}>
   <p>The quickest way to reach us is WhatsApp.</p>
-  <p><a class="btn" href="https://wa.me/6565564354">WhatsApp +65 6556 4354</a></p>
-  <p><a class="btn btn-outline" href="https://www.instagram.com/six.yard.stories/">Instagram @six.yard.stories</a></p>
-  <p class="small muted">An “Ask about this saree” form and appointment requests arrive in Step 6.</p>
+  <p><a class="btn" href={`https://wa.me/${wa}`}>WhatsApp us</a> <a class="btn btn-outline" href={`https://www.instagram.com/${cfg.instagram}/`}>Instagram</a></p>
+  {ok && <p class="notice" role="status" id="ask">{ok}</p>}
+  <h2>Send us a message</h2>
+  <EnquiryForm kind="general" back="/contact" id="gen" />
+  <h2>Book a viewing</h2>
+  <p>See sarees in person in Singapore by appointment. Tell us when suits you and we will confirm on WhatsApp.</p>
+  <EnquiryForm kind="appointment" back="/contact" id="appt" />
 </Content>

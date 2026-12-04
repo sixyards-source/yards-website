@@ -1,0 +1,18 @@
+---
+/** "Ask about this saree", general questions and appointment requests. Posts to /enquiry (rate limited, validated). */
+interface Props { kind: "saree" | "appointment" | "general"; sareeId?: string; back: string; id: string }
+const { kind, sareeId, back, id } = Astro.props;
+---
+<form class="panel" method="post" action="/enquiry">
+  <input type="hidden" name="kind" value={kind} />
+  {sareeId && <input type="hidden" name="sareeId" value={sareeId} />}
+  <input type="hidden" name="back" value={back} />
+  <div class="form-grid two">
+    <div class="field"><label for={`${id}-name`}>Your name</label><input id={`${id}-name`} name="name" required maxlength="120" autocomplete="name" /></div>
+    <div class="field"><label for={`${id}-phone`}>Mobile number (WhatsApp)</label><input id={`${id}-phone`} name="phone" type="tel" inputmode="tel" required maxlength="12" autocomplete="tel" /></div>
+  </div>
+  {kind === "appointment" && <div class="field"><label for={`${id}-when`}>Preferred date and time</label><input id={`${id}-when`} name="preferredAt" type="datetime-local" required /></div>}
+  <div class="field"><label for={`${id}-msg`}>{kind === "saree" ? "Your question" : kind === "appointment" ? "What would you like to see?" : "Message"}</label><textarea id={`${id}-msg`} name="message" required maxlength="1000"></textarea></div>
+  <label class="check"><input type="checkbox" name="consent" value="1" required /><span>You may use my name and number to reply to this message. See our <a href="/privacy">privacy notice</a>.</span></label>
+  <button class="btn" type="submit">Send</button>
+</form>

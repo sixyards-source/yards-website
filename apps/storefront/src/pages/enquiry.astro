@@ -1,0 +1,30 @@
+---
+import Shop from "../layouts/Shop.astro";
+import { db } from "../lib/data.ts";
+import { createEnquiry, rateLimit } from "@sy/db";
+import { enquiryInput } from "@sy/shared";
+import { clientKey } from "../server/session.ts";
+
+if (Astro.request.method !== "POST") return Astro.redirect("/contact", 303);
+const fd = await Astro.request.formData();
+const s = (k: string) => { const v = fd.get(k); return typeof v === "string" && v !== "" ? v : undefined; };
+const backRaw = s("back") ?? "/contact";
+const back = /^\/[a-z0-9/-]{0,120}$/.test(backRaw) ? backRaw : "/contact";
+const parsed = enquiryInput.safeParse({ kind: s("kind"), sareeId: s("sareeId"), name: s("name"), phone: s("phone"), message: s("message"), preferredAt: s("preferredAt"), consent: s("consent") === "1" });
+let error: string;
+if (!(await rateLimit(db(), `enquiry:${await clientKey(Astro.request)}`, 5, 3600))) error = "Too many messages. Please wait a while or WhatsApp us.";
+else if (!parsed.success) error = "Please fill in your name, an 8-digit mobile number and a message, and tick the box.";
+else {
+  const { consent: _c, ...e } = parsed.data;
+  await createEnquiry(db(), e);
+  return Astro.redirect(`${back}?ok=sent#ask`, 303);
+}
+Astro.response.status = 400;
+---
+<Shop title="Message not sent" description="Message not sent." noindex>
+  <div class="container section">
+    <h1>Message not sent</h1>
+    <p class="notice notice-error" role="alert">{error}</p>
+    <p><a class="btn btn-outline" href={back}>Go back</a></p>
+  </div>
+</Shop>

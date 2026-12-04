@@ -10,6 +10,7 @@ declare module "cloudflare:workers" {
     readonly GOOGLE_CLIENT_ID?: string;
     readonly GOOGLE_CLIENT_SECRET?: string;
     readonly PHONE_HASH_KEY?: string;
+    readonly PRIVATE_FILES: { put(key: string, value: Uint8Array, opts?: { httpMetadata?: { contentType?: string } }): Promise<unknown> };
   };
 }
 

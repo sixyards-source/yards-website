@@ -6,11 +6,14 @@ import ComingSoon from "../components/ComingSoon.astro";
 import ProductCard from "../components/ProductCard.astro";
 import Photo from "../components/Photo.astro";
 import { db, facets, settings } from "../lib/data.ts";
-import { latestSarees } from "@sy/db";
+import { latestSarees, getBlock, type Banner, type InstagramBlock } from "@sy/db";
 
 const launched = env.LAUNCHED === "true";
 const [latest, FILTERS, cfg] = launched ? await Promise.all([latestSarees(db(), 8), facets(), settings()]) : [[], null, null];
 const hero = latest[0];
+const [banner, insta] = launched ? await Promise.all([getBlock<Banner>(db(), "banner"), getBlock<InstagramBlock>(db(), "instagram")]) : [null, null];
+const posts = (insta?.posts ?? []).filter((p) => /^https:\/\/www\.instagram\.com\/(p|reel)\/[A-Za-z0-9_-]+\/?$/.test(p.url)).slice(0, 6);
+const safeLink = (l: string) => (/^\/[a-z0-9/?=&-]*$/i.test(l) ? l : null);
 if (launched) Astro.response.headers.set("cache-control", "public, max-age=60");
 const q = (key: string, v: string) => `/shop?${new URLSearchParams({ [key]: v })}`;
 ---
@@ -20,6 +23,9 @@ const q = (key: string, v: string) => `/shop?${new URLSearchParams({ [key]: v })
   </Base>
 ) : (
   <Shop title="Six Yards by Shraddha — Handcrafted sarees in Singapore" description="One-of-one handcrafted sarees, chosen in India and shipped free across Singapore. Reserve online and pay by PayNow.">
+    {banner?.active && banner.text && (
+      <p class="notice container" role="note">{safeLink(banner.link) ? <a href={safeLink(banner.link)!}>{banner.text}</a> : banner.text}</p>
+    )}
     <section class="container hero">
       <div>
         <p class="eyebrow">Just in</p>
@@ -59,6 +65,13 @@ const q = (key: string, v: string) => `/shop?${new URLSearchParams({ [key]: v })
         <li><h3>Delivered free</h3><p class="muted">Packed with care and shipped free anywhere in Singapore.</p></li>
       </ol>
     </section>
+
+    {posts.length > 0 && (
+      <section class="container section" aria-labelledby="ig-h">
+        <div class="section-head"><h2 id="ig-h">From our Instagram</h2><a href={`https://www.instagram.com/${cfg?.instagram ?? ""}/`}>Follow us</a></div>
+        <ul class="plain chips">{posts.map((p) => <li><a class="chip" href={p.url} rel="noopener noreferrer">{p.caption || "View post"}</a>{p.sareeSlug && <> · <a href={`/saree/${p.sareeSlug}`}>See the saree</a></>}</li>)}</ul>
+      </section>
+    )}
 
     <section class="container section story">
       <Photo label="Owner photo (to be supplied)" wide />

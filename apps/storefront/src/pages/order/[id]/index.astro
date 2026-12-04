@@ -3,14 +3,15 @@ import Shop from "../../../layouts/Shop.astro";
 import { db, settings } from "../../../lib/data.ts";
 import { dmy, ORDER_LABEL, ORDER_BADGE, message } from "../../../lib/format.ts";
 import { orderSummary, orderEvents, requestReturn, createReview, canReview, rateLimit, OrderError } from "@sy/db";
-import { formatSGD, cents, reviewInput, z } from "@sy/shared";
+import { formatSGD, cents, reviewInput, z, inspectWebp, randomId } from "@sy/shared";
+import { env } from "cloudflare:workers";
 import { clientKey } from "../../../server/session.ts";
 
 const id = Astro.params.id ?? "";
 if (!/^[0-9A-Z]{26}$/.test(id)) return new Response(null, { status: 404 });
 const me = Astro.locals.customer;
 const cfg = await settings();
-let error: string | null = null;
+let error: string | null = message(Astro.url).error;
 
 if (Astro.request.method === "POST") {
   const fd = await Astro.request.formData();
@@ -18,9 +19,15 @@ if (Astro.request.method === "POST") {
   if (!(await rateLimit(db(), `order:${await clientKey(Astro.request)}`, 10, 600))) error = "Too many tries. Please wait a few minutes.";
   else if (action === "return") {
     const reason = z.string().trim().min(5).max(1000).safeParse(fd.get("reason"));
+    const files = fd.getAll("photo").filter((f): f is File => typeof f !== "string" && f.size > 0).slice(0, 4);
+    const bufs = await Promise.all(files.map(async (f) => new Uint8Array(await f.arrayBuffer())));
     if (!reason.success) error = "Tell us briefly why you are returning it (at least 5 characters).";
+    else if (bufs.some((b) => b.length > 2 * 1024 * 1024 || !inspectWebp(b))) error = "We could not read one of the photos. Please try again, or send photos on WhatsApp.";
     else {
-      try { await requestReturn(db(), me?.id ?? null, id, reason.data, [], cfg.returns_window_days); return Astro.redirect(`/order/${id}?ok=return_sent`, 303); }
+      // Private bucket only; staff view them through admin. Metadata (GPS) was stripped in the browser and is rejected here.
+      const keys: string[] = [];
+      for (const b of bufs) { const k = `r/${id}/${randomId()}.webp`; await env.PRIVATE_FILES.put(k, b, { httpMetadata: { contentType: "image/webp" } }); keys.push(k); }
+      try { await requestReturn(db(), me?.id ?? null, id, reason.data, keys, cfg.returns_window_days); return Astro.redirect(`/order/${id}?ok=return_sent`, 303); }
       catch (e) { if (e instanceof OrderError) error = "This order cannot be returned now."; else throw e; }
     }
   } else if (action === "review" && me) {
@@ -69,8 +76,10 @@ Astro.response.headers.set("referrer-policy", "no-referrer");
     </div>
     {returnable && (
       <details class="panel section"><summary>Request a return</summary>
-        <form method="post"><input type="hidden" name="action" value="return" />
+        <form method="post" enctype="multipart/form-data" data-return-form><input type="hidden" name="action" value="return" />
           <div class="field"><label for="reason">Why are you returning it?</label><textarea id="reason" name="reason" required minlength="5" maxlength="1000"></textarea></div>
+          <div class="field"><label for="rphotos">Photos (optional, up to 4)</label><input id="rphotos" type="file" accept="image/*" multiple data-return-photos /><span class="hint">Resized on your phone before upload. Location data is removed.</span></div>
+          <p class="small muted" data-status></p>
           <p class="small muted">Returns within {cfg.returns_window_days} days of delivery. We will reply on WhatsApp with next steps.</p>
           <button class="btn btn-outline" type="submit">Send return request</button></form></details>
     )}
@@ -84,3 +93,4 @@ Astro.response.headers.set("referrer-policy", "no-referrer");
     ))}
   </div>
 </Shop>
+<script>import "../../../scripts/returns.ts";</script>

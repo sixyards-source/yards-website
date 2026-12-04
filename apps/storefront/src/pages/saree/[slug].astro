@@ -7,14 +7,17 @@ import Icon from "../../components/Icon.astro";
 import ProductCard from "../../components/ProductCard.astro";
 import { price } from "../../data/catalogue.ts";
 import { db, imgUrl, settings } from "../../lib/data.ts";
-import { sareeBySlug, relatedSarees, photosFor } from "@sy/db";
+import { sareeBySlug, relatedSarees, photosFor, publishedReviews } from "@sy/db";
+import EnquiryForm from "../../components/EnquiryForm.astro";
+import { message } from "../../lib/format.ts";
 import { isReservable } from "@sy/shared";
 
 const slug = Astro.params.slug ?? "";
 const saree = /^[a-z0-9-]{1,80}$/.test(slug) ? await sareeBySlug(db(), slug) : null;
 if (!saree) return Astro.rewrite("/404");
 
-const [similar, realPhotos, cfg] = await Promise.all([relatedSarees(db(), saree), photosFor(db(), saree.id), settings()]);
+const [similar, realPhotos, cfg, reviews] = await Promise.all([relatedSarees(db(), saree), photosFor(db(), saree.id), settings(), publishedReviews(db(), saree.id, 10)]);
+const sent = message(Astro.url).ok;
 const reservable = isReservable(saree.status, saree.location);
 const shown = price(saree);
 const waText = `Hi Six Yards, I'm curious about ${saree.title} (${saree.sku}).`;
@@ -109,6 +112,9 @@ Astro.response.headers.set("cache-control", "public, max-age=60");
           </div>
         </details>
         <details><summary>Care</summary><div class="acc-body"><p>Placeholder: care note for {saree.fabric.toLowerCase()} (owner to write). Dry clean first wash. Store wrapped in soft cotton, away from damp.</p><a href="/care">Full care guide</a></div></details>
+        <details id="ask" open={!!sent}><summary>Ask about this saree</summary><div class="acc-body">
+          {sent && <p class="notice" role="status">{sent}</p>}
+          <EnquiryForm kind="saree" sareeId={saree.id} back={`/saree/${saree.slug}`} id="ask" /></div></details>
         <details><summary>Shipping and returns</summary><div class="acc-body"><p>Free shipping across Singapore. Returns policy to be confirmed by the owner.</p><a href="/shipping-returns">Read the policy</a></div></details>
       </div>
 
@@ -119,6 +125,13 @@ Astro.response.headers.set("cache-control", "public, max-age=60");
       </div>
     </section>
   </div>
+
+  {reviews.length > 0 && (
+    <section class="container section" aria-labelledby="reviews-h">
+      <h2 id="reviews-h">Reviews from verified buyers</h2>
+      <ul class="plain">{reviews.map((r) => <li class="panel"><p><strong aria-hidden="true">{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}</strong> <span class="visually-hidden">{r.rating} of 5</span> · {r.displayName}</p><p>{r.body}</p></li>)}</ul>
+    </section>
+  )}
 
   {similar.length > 0 && (
     <section class="container section">

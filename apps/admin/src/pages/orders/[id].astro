@@ -117,7 +117,8 @@ const wa = pii ? `https://wa.me/65${phone}?${new URLSearchParams({ text: `Hi, th
 
   {o.status === "return_requested" && allowed(Astro, "orders.write") && (
     <form method="post" class="card"><h2>Return request</h2>
-      {o.returns.map((r) => <p>{r.reason}</p>)}
+      {o.returns.map((r) => <><p>{r.reason}</p>
+        <p class="actions">{(JSON.parse(r.photoKeys || "[]") as string[]).map((k, i) => <a href={`/private/${k}`} target="_blank" rel="noopener">Photo {i + 1}</a>)}</p></>)}
       <div class="actions"><button class="btn" name="intent" value="return-approve" type="submit">Approve</button><button class="btn danger" name="intent" value="return-decline" type="submit">Decline</button></div></form>
   )}
   {o.status === "return_approved" && allowed(Astro, "orders.write") && (
