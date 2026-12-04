@@ -1,0 +1,86 @@
+---
+import Shop from "../../../layouts/Shop.astro";
+import { db, settings } from "../../../lib/data.ts";
+import { dmy, ORDER_LABEL, ORDER_BADGE, message } from "../../../lib/format.ts";
+import { orderSummary, orderEvents, requestReturn, createReview, canReview, rateLimit, OrderError } from "@sy/db";
+import { formatSGD, cents, reviewInput, z } from "@sy/shared";
+import { clientKey } from "../../../server/session.ts";
+
+const id = Astro.params.id ?? "";
+if (!/^[0-9A-Z]{26}$/.test(id)) return new Response(null, { status: 404 });
+const me = Astro.locals.customer;
+const cfg = await settings();
+let error: string | null = null;
+
+if (Astro.request.method === "POST") {
+  const fd = await Astro.request.formData();
+  const action = fd.get("action");
+  if (!(await rateLimit(db(), `order:${await clientKey(Astro.request)}`, 10, 600))) error = "Too many tries. Please wait a few minutes.";
+  else if (action === "return") {
+    const reason = z.string().trim().min(5).max(1000).safeParse(fd.get("reason"));
+    if (!reason.success) error = "Tell us briefly why you are returning it (at least 5 characters).";
+    else {
+      try { await requestReturn(db(), me?.id ?? null, id, reason.data, [], cfg.returns_window_days); return Astro.redirect(`/order/${id}?ok=return_sent`, 303); }
+      catch (e) { if (e instanceof OrderError) error = "This order cannot be returned now."; else throw e; }
+    }
+  } else if (action === "review" && me) {
+    const sareeId = String(fd.get("sareeId") ?? "");
+    const r = reviewInput.safeParse({ rating: fd.get("rating"), body: fd.get("body"), displayName: fd.get("displayName") });
+    if (!r.success || !(await canReview(db(), me.id, id, sareeId))) error = "Please give a rating and a few words.";
+    else { await createReview(db(), me.id, { orderId: id, sareeId, ...r.data }); return Astro.redirect(`/order/${id}?ok=review_sent`, 303); }
+  }
+}
+
+const o = await orderSummary(db(), id);
+if (!o) return new Response(null, { status: 404 });
+const events = await orderEvents(db(), id);
+const flash = message(Astro.url);
+const reviewable = me && (o.status === "delivered" || o.status === "completed");
+const returnable = o.status === "delivered" && Date.now() - Date.parse(events.at(-1)?.at ?? o.createdAt) <= cfg.returns_window_days * 86_400_000;
+Astro.response.headers.set("cache-control", "private, no-store");
+Astro.response.headers.set("referrer-policy", "no-referrer");
+---
+<Shop title={`Order #${o.number}`} description="Your Six Yards order." noindex>
+  <div class="container section">
+    <h1>Order #{o.number}</h1>
+    <p><span class={`badge ${ORDER_BADGE[o.status]}`}>{ORDER_LABEL[o.status]}</span> <span class="small muted">Placed {dmy(o.createdAt, true)}</span></p>
+    {flash.ok && <p class="notice" role="status">{flash.ok}</p>}
+    {error && <p class="notice notice-error" role="alert">{error}</p>}
+    {o.status === "pending_payment" && (
+      <p class="notice">{o.customerSaysPaidAt ? "Thanks. We are checking your payment and will confirm soon." : "Your saree is held for you."}
+        {" "}<a class="btn" href={`/order/${o.id}/pay`}>{o.customerSaysPaidAt ? "View payment details" : "Pay now"}</a></p>
+    )}
+    <p class="small muted">Keep this page's link private. Anyone with it can see this order's status (not your address or phone).</p>
+    <div class="two-col">
+      <section class="panel" aria-labelledby="items-h">
+        <h2 id="items-h">Items</h2>
+        <ul class="plain">{o.items.map((i) => <li class="order-row"><span><a href={`/saree/${i.slug}`}>{i.title}</a><br /><span class="small muted">{i.sku}</span></span><span>{formatSGD(cents(i.priceCents))}</span></li>)}</ul>
+        <dl>
+          <dt>Shipping</dt><dd>{o.shippingCents ? formatSGD(cents(o.shippingCents)) : "Free"}</dd>
+          {o.discountCents > 0 && <><dt>Discount</dt><dd>−{formatSGD(cents(o.discountCents))}</dd></>}
+          <dt class="total">Total</dt><dd class="total">{formatSGD(cents(o.totalCents))}</dd>
+        </dl>
+        {o.trackingUrl && <p><a href={o.trackingUrl} rel="noopener noreferrer" target="_blank">Track delivery{o.courier ? ` (${o.courier})` : ""}</a></p>}
+      </section>
+      <section aria-labelledby="tl-h">
+        <h2 id="tl-h">Progress</h2>
+        <ol class="timeline">{events.map((e, i) => <li class={i === events.length - 1 ? "current" : "done"}><strong>{ORDER_LABEL[e.status]}</strong><br /><span class="small muted">{dmy(e.at, true)}</span></li>)}</ol>
+      </section>
+    </div>
+    {returnable && (
+      <details class="panel section"><summary>Request a return</summary>
+        <form method="post"><input type="hidden" name="action" value="return" />
+          <div class="field"><label for="reason">Why are you returning it?</label><textarea id="reason" name="reason" required minlength="5" maxlength="1000"></textarea></div>
+          <p class="small muted">Returns within {cfg.returns_window_days} days of delivery. We will reply on WhatsApp with next steps.</p>
+          <button class="btn btn-outline" type="submit">Send return request</button></form></details>
+    )}
+    {reviewable && o.items.map((i) => (
+      <details class="panel section"><summary>Review {i.title}</summary>
+        <form method="post"><input type="hidden" name="action" value="review" /><input type="hidden" name="sareeId" value={i.sareeId} />
+          <div class="field"><label for={`rating-${i.sareeId}`}>Rating</label><select id={`rating-${i.sareeId}`} name="rating">{[5, 4, 3, 2, 1].map((n) => <option value={n}>{n} of 5</option>)}</select></div>
+          <div class="field"><label for={`body-${i.sareeId}`}>Your review</label><textarea id={`body-${i.sareeId}`} name="body" required maxlength="1000"></textarea></div>
+          <div class="field"><label for={`dn-${i.sareeId}`}>Name to show (e.g. first name)</label><input id={`dn-${i.sareeId}`} name="displayName" required maxlength="40" /></div>
+          <button class="btn btn-outline" type="submit">Send review</button></form></details>
+    ))}
+  </div>
+</Shop>

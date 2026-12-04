@@ -1,38 +1,100 @@
 ---
 import Shop from "../../layouts/Shop.astro";
+import { db, settings } from "../../lib/data.ts";
+import { price } from "../../data/catalogue.ts";
+import { sareesByIds, createOrder, addresses, rateLimit, recordConsent, OrderError } from "@sy/db";
+import { checkoutInput, fieldErrors, formatSGD, cents, isReservable, randomId } from "@sy/shared";
+import { env } from "cloudflare:workers";
+import { phoneKey, clientKey } from "../../server/session.ts";
+
+const ID = /^[0-9A-Z]{26}$/;
+const me = Astro.locals.customer;
+const cfg = await settings();
+const param = Astro.url.searchParams.get("buy") ?? Astro.url.searchParams.get("items") ?? "";
+let ids = [...new Set(param.split(",").filter((x) => ID.test(x)))].slice(0, 10);
+let values: Record<string, string> = {};
+let errors: Record<string, string> = {};
+let error: string | null = null;
+
+if (Astro.request.method === "POST") {
+  const fd = await Astro.request.formData();
+  values = Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === "string")) as Record<string, string>;
+  ids = fd.getAll("items").filter((v): v is string => typeof v === "string" && ID.test(v)).slice(0, 10);
+  const parsed = checkoutInput.safeParse({
+    items: ids, name: values.name, phone: values.phone, delivery: values.delivery === "collect" && cfg.self_collect ? "collect" : "ship",
+    line1: values.line1 ?? "", line2: values.line2 ?? "", postalCode: values.postalCode ?? "", note: values.note ?? "",
+    acceptTerms: values.acceptTerms === "1", newsletter: values.newsletter === "1", idempotencyKey: values.idempotencyKey,
+  });
+  if (!parsed.success) { errors = fieldErrors(parsed.error); error = "Please check the highlighted fields."; }
+  else if (!(await rateLimit(db(), `checkout:${await clientKey(Astro.request)}`, 10, 600))) error = "Too many tries. Please wait a few minutes.";
+  else {
+    try {
+      const o = await createOrder(db(), phoneKey(env), { ...parsed.data, customerId: me?.id ?? null });
+      if (me && parsed.data.newsletter) await recordConsent(db(), me.id, "newsletter", true);
+      return Astro.redirect(`/order/${o.id}/pay`, 303);
+    } catch (e) {
+      if (e instanceof OrderError && e.code === "not_available") error = "Sorry, one of these pieces was just reserved or sold. It has been marked below.";
+      else throw e;
+    }
+  }
+}
+
+const items = await sareesByIds(db(), ids);
+const ready = items.filter((s) => isReservable(s.status, s.location));
+const subtotal = ready.reduce((a, s) => a + s.price, 0);
+const shipping = cfg.shipping_cents;
+const saved = me ? (await addresses(db(), me.id))[0] : undefined;
+const v = (k: string, fallback = "") => values[k] ?? fallback;
+const idem = values.idempotencyKey && /^[A-Za-z0-9_-]{16,64}$/.test(values.idempotencyKey) ? values.idempotencyKey : randomId();
 ---
 <Shop title="Checkout" description="Checkout at Six Yards by Shraddha." noindex>
   <div class="container section">
     <h1>Checkout</h1>
-    <ol class="steps">
-      <li class="done">Sign in</li>
-      <li aria-current="step">Delivery</li>
-      <li>Review</li>
-      <li>Pay</li>
-    </ol>
-    <div class="two-col">
-      <form class="panel" method="post" action="/checkout/pay" novalidate>
-        <p class="notice">Design preview. Orders open with Step 4; nothing you type here is sent or stored.</p>
-        <h2>Delivery details</h2>
-        <div class="form-grid two">
-          <div class="field"><label for="name">Full name</label><input id="name" name="name" type="text" autocomplete="name" required maxlength="80" /></div>
-          <div class="field"><label for="phone">Mobile number</label><input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required pattern="[89][0-9]{7}" maxlength="8" aria-describedby="phone-hint" /><span class="hint" id="phone-hint">8 digits, for delivery updates by WhatsApp</span></div>
-        </div>
-        <div class="field"><label for="address1">Address</label><input id="address1" name="address1" type="text" autocomplete="address-line1" required maxlength="120" /></div>
-        <div class="form-grid two">
-          <div class="field"><label for="unit">Unit number (optional)</label><input id="unit" name="unit" type="text" autocomplete="address-line2" maxlength="20" placeholder="#05-12" /></div>
-          <div class="field"><label for="postal">Postal code</label><input id="postal" name="postal" type="text" autocomplete="postal-code" inputmode="numeric" required pattern="[0-9]{6}" maxlength="6" aria-describedby="postal-hint" /><span class="hint" id="postal-hint">6 digits. We deliver in Singapore only.</span></div>
-        </div>
-        <div class="field"><label for="note">Delivery note (optional)</label><textarea id="note" name="note" maxlength="300"></textarea></div>
-        <label class="check"><input type="checkbox" name="news" value="1" /><span>Send me news about new arrivals (optional). You can stop any time.</span></label>
-        <button class="btn btn-block" type="submit" disabled aria-disabled="true">Continue to review</button>
-      </form>
-      <aside class="summary" aria-label="Order summary">
-        <h2>Summary</h2>
-        <div data-bag-list><p class="empty-bag muted">Your bag is empty.</p></div>
-        <dl><dt>Shipping</dt><dd>Free</dd></dl>
-        <p class="small muted">Your saree is held for 2 hours from the moment you reserve.</p>
-      </aside>
-    </div>
+    <ol class="steps"><li class="done">Bag</li><li aria-current="step">Details</li><li>Pay</li></ol>
+    {error && <p class="notice notice-error" role="alert">{error}</p>}
+    {ids.length === 0 ? (
+      <div class="empty" data-checkout-from-bag><h2>Your bag is empty</h2><p>Add a saree to your bag first.</p><a class="btn btn-outline" href="/shop">Browse sarees</a></div>
+    ) : (
+      <div class="two-col">
+        <form class="panel" method="post" novalidate>
+          {ready.map((s) => <input type="hidden" name="items" value={s.id} />)}
+          <input type="hidden" name="idempotencyKey" value={idem} />
+          {!me && <p class="small muted">Checking out as a guest. <a href={`/account?next=${encodeURIComponent(`/checkout?items=${ids.join(",")}`)}`}>Sign in</a> to save your details.</p>}
+          <h2>Your details</h2>
+          <div class="form-grid two">
+            <div class="field"><label for="name">Full name</label><input id="name" name="name" autocomplete="name" required maxlength="120" value={v("name", me?.name ?? "")} aria-invalid={errors.name ? "true" : undefined} />{errors.name && <p class="field-error">{errors.name}</p>}</div>
+            <div class="field"><label for="phone">Mobile number</label><input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required maxlength="12" value={v("phone", me?.phone ?? "")} aria-describedby="phone-hint" aria-invalid={errors.phone ? "true" : undefined} /><span class="hint" id="phone-hint">8 digits. We send updates on WhatsApp.</span>{errors.phone && <p class="field-error">{errors.phone}</p>}</div>
+          </div>
+          {cfg.self_collect && (
+            <fieldset class="field"><legend>Delivery</legend>
+              <label class="check"><input type="radio" name="delivery" value="ship" checked={v("delivery", "ship") === "ship"} /><span>Ship to me (Singapore)</span></label>
+              <label class="check"><input type="radio" name="delivery" value="collect" checked={v("delivery") === "collect"} /><span>I will collect</span></label></fieldset>
+          )}
+          <div class="field"><label for="line1">Address</label><input id="line1" name="line1" autocomplete="address-line1" maxlength="120" value={v("line1", saved?.line1 ?? "")} aria-invalid={errors.line1 ? "true" : undefined} />{errors.line1 && <p class="field-error">{errors.line1}</p>}</div>
+          <div class="form-grid two">
+            <div class="field"><label for="line2">Unit number (optional)</label><input id="line2" name="line2" autocomplete="address-line2" maxlength="120" placeholder="#05-12" value={v("line2", saved?.line2 ?? "")} /></div>
+            <div class="field"><label for="postalCode">Postal code</label><input id="postalCode" name="postalCode" autocomplete="postal-code" inputmode="numeric" maxlength="6" value={v("postalCode", saved?.postalCode ?? "")} aria-describedby="postal-hint" aria-invalid={errors.postalCode ? "true" : undefined} /><span class="hint" id="postal-hint">6 digits. We deliver in Singapore only.</span>{errors.postalCode && <p class="field-error">{errors.postalCode}</p>}</div>
+          </div>
+          <div class="field"><label for="note">Note (optional)</label><textarea id="note" name="note" maxlength="500">{v("note")}</textarea></div>
+          {me && <label class="check"><input type="checkbox" name="newsletter" value="1" /><span>Send me news about new arrivals (optional).</span></label>}
+          <label class="check"><input type="checkbox" name="acceptTerms" value="1" required /><span>I agree to the <a href="/terms">terms</a> and have read the <a href="/privacy">privacy notice</a>.</span></label>
+          {errors.acceptTerms && <p class="field-error">{errors.acceptTerms}</p>}
+          <button class="btn btn-block" type="submit" disabled={ready.length === 0}>Reserve and pay by PayNow</button>
+          <p class="small muted">We hold your saree for {Math.round(cfg.hold_minutes / 60 * 10) / 10} hours while you pay.</p>
+        </form>
+        <aside class="summary" aria-label="Order summary">
+          <h2>Summary</h2>
+          <ul class="plain">{items.map((s) => (
+            <li class="order-row"><span>{s.title}<br /><span class="small muted">{s.sku}</span></span>
+              <span>{isReservable(s.status, s.location) ? price(s) : <span class="badge badge-sold">Not available</span>}</span></li>
+          ))}</ul>
+          <dl>
+            <dt>Shipping</dt><dd>{shipping ? formatSGD(cents(shipping)) : "Free"}</dd>
+            <dt class="total">Total</dt><dd class="total">{formatSGD(cents(subtotal + shipping))}</dd>
+          </dl>
+          {ready.length < ids.length && <p class="small">Pieces marked "Not available" will not be included. <a href="/bag">Back to bag</a></p>}
+        </aside>
+      </div>
+    )}
   </div>
 </Shop>

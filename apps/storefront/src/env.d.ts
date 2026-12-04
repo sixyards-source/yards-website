@@ -12,3 +12,9 @@ declare module "cloudflare:workers" {
     readonly PHONE_HASH_KEY?: string;
   };
 }
+
+declare namespace App {
+  interface Locals {
+    customer: import("@sy/db").Customer | null;
+  }
+}

@@ -1,10 +1,48 @@
 ---
 import Shop from "../../layouts/Shop.astro";
+import AccountNav from "../../components/AccountNav.astro";
+import { db } from "../../lib/data.ts";
+import { message } from "../../lib/format.ts";
+import { addresses, addAddress, removeAddress } from "@sy/db";
+import { addressInput, fieldErrors } from "@sy/shared";
+const me = Astro.locals.customer;
+if (!me) return Astro.redirect("/account?next=/account/addresses", 303);
+let { ok } = message(Astro.url);
+let errors: Record<string, string> = {};
+let error: string | null = null;
+if (Astro.request.method === "POST") {
+  const fd = await Astro.request.formData();
+  if (fd.get("intent") === "remove") { await removeAddress(db(), me.id, String(fd.get("id") ?? "")); return Astro.redirect("/account/addresses?ok=saved", 303); }
+  const p = addressInput.safeParse({ label: fd.get("label") ?? "", line1: fd.get("line1"), line2: fd.get("line2") ?? "", postalCode: fd.get("postalCode") });
+  if (!p.success) { errors = fieldErrors(p.error); error = "Please check the address."; }
+  else {
+    try { await addAddress(db(), me.id, { ...p.data, label: p.data.label }); return Astro.redirect("/account/addresses?ok=saved", 303); }
+    catch { error = "You can save up to 5 addresses."; }
+  }
+}
+const list = await addresses(db(), me.id);
 ---
 <Shop title="Addresses" description="Your saved addresses." noindex>
   <div class="container section">
-    <nav class="account-nav" aria-label="Account"><a href="/account/orders">Orders</a><a href="/account/wishlist">Wishlist</a><a href="/account/addresses" aria-current="page">Addresses</a><a href="/account/privacy">Privacy and data</a></nav>
+    <AccountNav current="addresses" />
     <h1>Addresses</h1>
-    <div class="empty"><h2>No saved addresses</h2><p>Addresses you use at checkout can be saved here (Step 3).</p></div>
+    {ok && <p class="notice" role="status">{ok}</p>}
+    {error && <p class="notice notice-error" role="alert">{error}</p>}
+    <div class="two-col">
+      <div class="panel">
+        {list.length ? list.map((a) => (
+          <div class="order-row"><div>{a.label && <strong>{a.label}<br /></strong>}{a.line1}{a.line2 && <>, {a.line2}</>}<br />Singapore {a.postalCode}</div>
+            <form method="post"><input type="hidden" name="intent" value="remove" /><input type="hidden" name="id" value={a.id} /><button class="btn btn-ghost" type="submit">Remove</button></form></div>
+        )) : <p class="muted">No saved addresses.</p>}
+      </div>
+      <form class="panel" method="post">
+        <h2>Add an address</h2>
+        <div class="field"><label for="label">Label (optional)</label><input id="label" name="label" maxlength="40" placeholder="Home" /></div>
+        <div class="field"><label for="line1">Address</label><input id="line1" name="line1" required maxlength="120" autocomplete="address-line1" />{errors.line1 && <p class="field-error">{errors.line1}</p>}</div>
+        <div class="field"><label for="line2">Unit (optional)</label><input id="line2" name="line2" maxlength="120" autocomplete="address-line2" /></div>
+        <div class="field"><label for="postalCode">Postal code</label><input id="postalCode" name="postalCode" required inputmode="numeric" maxlength="6" autocomplete="postal-code" />{errors.postalCode && <p class="field-error">{errors.postalCode}</p>}</div>
+        <button class="btn" type="submit">Save address</button>
+      </form>
+    </div>
   </div>
 </Shop>

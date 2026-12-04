@@ -17,6 +17,9 @@ Rule: every direct dependency is justified here, pinned exactly, released at lea
 | @fontsource-variable/* (6) | storefront | Self-hosted fonts, no Google Fonts request (S30) | OFL-1.1 |
 | @playwright/test | dev | End-to-end tests at 390 px and 1280 px | Apache-2.0 |
 | @axe-core/playwright | dev | Accessibility checks in e2e | MPL-2.0 |
+| @simplewebauthn/server 14.1.0, @simplewebauthn/browser 14.0.0 | storefront | Passkey (WebAuthn) sign-up and sign-in; well-audited, no own crypto | MIT |
+| qrcode-generator 2.0.4 | shared | PayNow QR matrix, rendered as one SVG path (no innerHTML, no canvas) | MIT |
+| @types/node | dev | Types for node:sqlite in the D1 test adapter | MIT |
 
 Overrides: `ws@8.23.0` (fixes GHSA-37g9-w4hg-h9qr in local dev tooling).
 `legacy-peer-deps=true` works around an npm 10 resolver crash on vitest's optional browser peer.

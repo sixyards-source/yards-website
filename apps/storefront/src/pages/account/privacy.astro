@@ -1,15 +1,48 @@
 ---
 import Shop from "../../layouts/Shop.astro";
+import AccountNav from "../../components/AccountNav.astro";
+import { db } from "../../lib/data.ts";
+import { message } from "../../lib/format.ts";
+import { latestConsents, recordConsent, deleteAccount } from "@sy/db";
+import { sessionClearCookie } from "../../server/session.ts";
+const me = Astro.locals.customer;
+if (!me) return Astro.redirect("/account?next=/account/privacy", 303);
+let { ok, error } = message(Astro.url);
+if (Astro.request.method === "POST") {
+  const fd = await Astro.request.formData();
+  if (fd.get("intent") === "newsletter") {
+    await recordConsent(db(), me.id, "newsletter", fd.get("newsletter") === "1");
+    return Astro.redirect("/account/privacy?ok=saved", 303);
+  }
+  if (fd.get("intent") === "delete" && fd.get("confirm") === "DELETE") {
+    const r = await deleteAccount(db(), me.id);
+    if (r.ok) {
+      const res = Astro.redirect("/account?ok=deleted", 303);
+      res.headers.append("set-cookie", sessionClearCookie(Astro.request));
+      return res;
+    }
+    error = "You have orders in progress. You can delete your account once they are complete.";
+  } else if (fd.get("intent") === "delete") error = "Type DELETE to confirm.";
+}
+const consents = await latestConsents(db(), me.id);
 ---
 <Shop title="Privacy and data" description="Manage your data." noindex>
   <div class="container section">
-    <nav class="account-nav" aria-label="Account"><a href="/account/orders">Orders</a><a href="/account/wishlist">Wishlist</a><a href="/account/addresses">Addresses</a><a href="/account/privacy" aria-current="page">Privacy and data</a></nav>
+    <AccountNav current="privacy" />
     <h1>Privacy and data</h1>
+    {ok && <p class="notice" role="status">{ok}</p>}
+    {error && <p class="notice notice-error" role="alert">{error}</p>}
     <div class="panel stack">
-      <label class="check"><input type="checkbox" disabled /><span>Send me news about new arrivals. Off by default.</span></label>
-      <p><button class="btn btn-outline" type="button" disabled aria-disabled="true">Download my data</button></p>
-      <p><button class="btn btn-outline" type="button" disabled aria-disabled="true">Delete my account</button></p>
-      <p class="small muted">Invoices are kept for the period the law requires, even after deletion.</p>
+      <form method="post"><input type="hidden" name="intent" value="newsletter" />
+        <label class="check"><input type="checkbox" name="newsletter" value="1" checked={consents.newsletter === true} /><span>Send me news about new arrivals. Off by default. (We will start sending only when we have a way to send email.)</span></label>
+        <button class="btn btn-outline" type="submit">Save choice</button></form>
+      <h2>Your data</h2>
+      <p><a class="btn btn-outline" href="/account/export" download>Download my data</a></p>
+      <h2>Delete your account</h2>
+      <p class="small muted">Removes your name, phone, email, addresses, wishlist and passkeys. Order amounts are kept without your details for the period the law requires.</p>
+      <form method="post"><input type="hidden" name="intent" value="delete" />
+        <div class="field"><label for="confirm">Type DELETE to confirm</label><input id="confirm" name="confirm" autocomplete="off" maxlength="10" /></div>
+        <button class="btn btn-outline" type="submit">Delete my account</button></form>
     </div>
   </div>
 </Shop>

@@ -1,0 +1,6 @@
+---
+interface Props { current: "account" | "orders" | "wishlist" | "addresses" | "privacy" }
+const { current } = Astro.props;
+const links = [["account", "/account", "Account"], ["orders", "/account/orders", "Orders"], ["wishlist", "/account/wishlist", "Wishlist"], ["addresses", "/account/addresses", "Addresses"], ["privacy", "/account/privacy", "Privacy and data"]] as const;
+---
+<nav class="account-nav" aria-label="Account">{links.map(([k, href, label]) => <a href={href} aria-current={k === current ? "page" : undefined}>{label}</a>)}</nav>

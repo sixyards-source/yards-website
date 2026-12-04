@@ -302,3 +302,10 @@ input[aria-invalid="true"] { border-color: var(--c-error); }
 /* Refinements */
 .card-title { font-family: var(--f-body); font-weight: 500; }
 @media (min-width: 900px) { .pdp > section:first-child { position: sticky; top: calc(var(--header-h) + var(--s-4)); align-self: start; } }
+.notice-error { border-color: var(--c-error); color: var(--c-error); }
+.plain { list-style: none; margin: 0; padding: 0; }
+.qr { width: min(280px, 100%); height: auto; background: #fff; padding: 8px; border-radius: var(--radius, 8px); }
+.timeline { list-style: none; padding: 0; margin: 0; }
+.timeline li { padding: 8px 0 8px 20px; border-left: 2px solid var(--c-border); position: relative; }
+.timeline li::before { content: ""; position: absolute; left: -6px; top: 14px; width: 10px; height: 10px; border-radius: 50%; background: var(--c-accent); }
+.field-error { color: var(--c-error); font-size: .875rem; margin: 4px 0 0; }

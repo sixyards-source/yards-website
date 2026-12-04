@@ -1,22 +1,35 @@
 ---
 import Shop from "../layouts/Shop.astro";
+import { db } from "../lib/data.ts";
+import { message } from "../lib/format.ts";
+import { findForTracking, rateLimit } from "@sy/db";
+import { trackInput } from "@sy/shared";
+import { env } from "cloudflare:workers";
+import { phoneKey, clientKey } from "../server/session.ts";
+
+let error = message(Astro.url).error;
+if (Astro.request.method === "POST") {
+  const fd = await Astro.request.formData();
+  const parsed = trackInput.safeParse({ order: String(fd.get("order") ?? "").replace(/^#/, ""), phone: fd.get("phone") });
+  if (!(await rateLimit(db(), `track:${await clientKey(Astro.request)}`, 10, 900))) error = "Too many tries. Please wait a few minutes.";
+  else if (!parsed.success) error = "Enter your order number and the mobile number used for the order.";
+  else {
+    const id = await findForTracking(db(), phoneKey(env), Number(parsed.data.order), parsed.data.phone);
+    if (id) return Astro.redirect(`/order/${id}`, 303);
+    error = "We could not find that order. Check the order number and phone number.";
+  }
+}
+Astro.response.headers.set("cache-control", "private, no-store");
 ---
 <Shop title="Track an order" description="Track your Six Yards order." noindex>
   <div class="container section">
     <h1>Track an order</h1>
-    <form class="panel" method="get" action="/track">
-      <p class="notice">Design preview. Tracking opens with Step 4.</p>
-      <div class="field"><label for="order">Order number</label><input id="order" name="order" type="text" maxlength="30" autocomplete="off" /></div>
-      <div class="field"><label for="tphone">Mobile number used for the order</label><input id="tphone" name="phone" type="tel" inputmode="tel" maxlength="8" /></div>
-      <button class="btn" type="submit" disabled aria-disabled="true">Track</button>
+    {error && <p class="notice notice-error" role="alert">{error}</p>}
+    <form class="panel" method="post" action="/track">
+      <div class="field"><label for="order">Order number</label><input id="order" name="order" type="text" inputmode="numeric" maxlength="8" autocomplete="off" required placeholder="1001" /></div>
+      <div class="field"><label for="tphone">Mobile number used for the order</label><input id="tphone" name="phone" type="tel" inputmode="tel" maxlength="12" autocomplete="tel" required /></div>
+      <button class="btn" type="submit">Track</button>
     </form>
-    <h2 class="section">Example timeline</h2>
-    <ol class="timeline">
-      <li class="done"><strong>Reserved</strong><br /><span class="small muted">04-12-2026, 10:02</span></li>
-      <li class="done"><strong>Payment confirmed</strong><br /><span class="small muted">04-12-2026, 11:15</span></li>
-      <li class="current"><strong>Packed</strong><br /><span class="small muted">Next: shipped with tracking link</span></li>
-      <li><strong>Shipped</strong></li>
-      <li><strong>Delivered</strong></li>
-    </ol>
+    <p class="small muted">Signed in? Your orders are in <a href="/account/orders">your account</a>.</p>
   </div>
 </Shop>

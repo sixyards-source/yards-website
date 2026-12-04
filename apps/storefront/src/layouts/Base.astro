@@ -34,7 +34,7 @@ const image = new URL(ogImage, site).href;
     <meta name="twitter:card" content="summary_large_image" />
     <slot name="head" />
   </head>
-  <body>
+  <body data-signed-in={Astro.locals.customer ? "1" : undefined}>
     <slot />
   </body>
 </html>

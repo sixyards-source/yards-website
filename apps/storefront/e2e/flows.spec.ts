@@ -1,0 +1,80 @@
+import { test, expect, type Page } from "@playwright/test";
+
+async function virtualAuthenticator(page: Page): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  });
+}
+
+test("passkey: create account, sign out, sign back in", async ({ page }) => {
+  await virtualAuthenticator(page);
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Create an account with a passkey" }).click();
+  await expect(page).toHaveURL(/ok=signed_in/);
+  await expect(page.getByText("You are signed in.")).toBeVisible();
+  const cookies = await page.context().cookies();
+  const session = cookies.find((c) => c.name.endsWith("sy_s"));
+  expect(session?.httpOnly).toBe(true);
+  expect(session?.sameSite).toBe("Lax");
+
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page).toHaveURL(/ok=signed_out/);
+  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await expect(page).toHaveURL(/ok=signed_in/);
+});
+
+test("checkout: reserve, PayNow page, I have paid, track", async ({ page }, info) => {
+  const slug = info.project.name === "mobile" ? "demo-2" : "demo-3";
+  await page.goto(`/saree/${slug}`);
+  await page.getByRole("button", { name: "Buy now" }).first().click();
+  await expect(page).toHaveURL(/\/checkout\?buy=/);
+
+  await page.getByRole("button", { name: "Reserve and pay by PayNow" }).click();
+  await expect(page.getByText("Please check the highlighted fields.")).toBeVisible();
+
+  await page.getByLabel("Full name").fill("Test Buyer");
+  await page.getByLabel("Mobile number").fill("91234567");
+  await page.getByLabel("Address").fill("1 Test Road");
+  await page.getByLabel("Postal code").fill("123456");
+  await page.getByLabel(/I agree to the/).check();
+  await page.getByRole("button", { name: "Reserve and pay by PayNow" }).click();
+
+  await expect(page).toHaveURL(/\/order\/[0-9A-Z]{26}\/pay$/);
+  await expect(page.locator("[data-test-mode]")).toBeVisible();
+  await expect(page.locator("svg.qr path")).toHaveAttribute("d", /M/);
+  const orderText = await page.getByText(/^Order #\d+/).first().textContent();
+  const number = /#(\d+)/.exec(orderText ?? "")?.[1] ?? "";
+  expect(number).not.toBe("");
+  await expect(page.locator('[data-count="bag"]').first()).toHaveText("");
+
+  await page.getByRole("button", { name: "I have paid" }).click();
+  await expect(page.getByText("We are checking your payment")).toBeVisible();
+
+  // The piece is now held: the shop shows it reserved and a second checkout is refused.
+  const ctx2 = await page.context().browser()!.newContext();
+  const other = await ctx2.newPage();
+  await other.goto(`${info.project.use.baseURL}/saree/${slug}`);
+  await expect(other.getByRole("button", { name: "Buy now" })).toHaveCount(0);
+  await ctx2.close();
+
+  await page.goto("/track");
+  await page.getByLabel("Order number").fill(number);
+  await page.getByLabel("Mobile number used for the order").fill("90000000");
+  await page.getByRole("button", { name: "Track" }).click();
+  await expect(page.getByText("We could not find that order.")).toBeVisible();
+  await page.getByLabel("Order number").fill(number);
+  await page.getByLabel("Mobile number used for the order").fill("91234567");
+  await page.getByRole("button", { name: "Track" }).click();
+  await expect(page.locator("h1")).toHaveText(`Order #${number}`);
+  await expect(page.getByText("Awaiting payment").first()).toBeVisible();
+  const html = await page.content();
+  expect(html).not.toContain("91234567");
+  expect(html).not.toContain("1 Test Road");
+});
+
+test("checkout refuses cross-site posts", async ({ request }) => {
+  const res = await request.post("/checkout", { headers: { origin: "https://evil.example", "sec-fetch-site": "cross-site" }, form: { name: "x" } });
+  expect(res.status()).toBe(403);
+});

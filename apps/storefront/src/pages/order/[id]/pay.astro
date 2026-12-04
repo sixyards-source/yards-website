@@ -1,0 +1,74 @@
+---
+import Shop from "../../../layouts/Shop.astro";
+import { db, settings } from "../../../lib/data.ts";
+import { dmy } from "../../../lib/format.ts";
+import { orderSummary, markCustomerPaid } from "@sy/db";
+import { buildPayNowPayload, qrPath, formatSGD, cents, type PayNowProxy } from "@sy/shared";
+import { env } from "cloudflare:workers";
+
+const id = Astro.params.id ?? "";
+if (!/^[0-9A-Z]{26}$/.test(id)) return new Response(null, { status: 404 });
+
+if (Astro.request.method === "POST") {
+  const fd = await Astro.request.formData();
+  if (fd.get("action") === "paid") await markCustomerPaid(db(), id);
+  return Astro.redirect(`/order/${id}/pay`, 303);
+}
+
+const o = await orderSummary(db(), id);
+if (!o) return new Response(null, { status: 404 });
+if (o.status !== "pending_payment") return Astro.redirect(`/order/${id}`, 303);
+const cfg = await settings();
+
+/** PAYNOW_PROXY secret: "mobile:+65XXXXXXXX" or "uen:XXXXXXXXX". Without it, or with PAYNOW_ENABLED != "true", the QR is a test code. */
+function proxy(): PayNowProxy | null {
+  if (env.PAYNOW_ENABLED !== "true" || !env.PAYNOW_PROXY) return null;
+  const [type, value] = env.PAYNOW_PROXY.split(":", 2);
+  return (type === "mobile" || type === "uen") && value ? { type, value } : null;
+}
+const live = proxy();
+const sgDate = new Date(Date.parse(o.payExpiresAt) + 8 * 3600_000).toISOString().slice(0, 10).replaceAll("-", "");
+const payload = buildPayNowPayload({
+  proxy: live ?? { type: "mobile", value: "+6580000000" },
+  merchantName: cfg.paynow_merchant_name, amount: cents(o.totalCents), reference: o.payReference, expiry: sgDate,
+});
+const qr = qrPath(payload, "M");
+const amount = formatSGD(cents(o.totalCents));
+Astro.response.headers.set("cache-control", "private, no-store");
+Astro.response.headers.set("referrer-policy", "no-referrer");
+---
+<Shop title="Pay by PayNow" description="Pay for your Six Yards order." noindex>
+  <div class="container section" data-clear-bag={o.items.map((i) => i.slug).join(",")}>
+    <h1>Pay by PayNow</h1>
+    <ol class="steps"><li class="done">Bag</li><li class="done">Details</li><li aria-current="step">Pay</li></ol>
+    {!live && <p class="notice notice-error" role="note" data-test-mode><strong>Test mode.</strong> This QR is not a real payment code. Do not pay it.</p>}
+    {o.customerSaysPaidAt && <p class="notice" role="status">Thanks. We are checking your payment and will confirm on this page soon.</p>}
+    <div class="two-col">
+      <section class="panel paynow">
+        <p>Order <strong>#{o.number}</strong> · held until <strong>{dmy(o.payExpiresAt, true)}</strong> (<span data-countdown={o.payExpiresAt}></span> left)</p>
+        <svg class="qr" viewBox={`0 0 ${qr.size} ${qr.size}`} role="img" aria-label={`PayNow QR code for ${amount}`} width="260" height="260">
+          <rect width={qr.size} height={qr.size} fill="#fff" /><path d={qr.d} fill="#000" />
+        </svg>
+        <dl>
+          <dt>Amount</dt><dd><strong>{amount}</strong> <button class="btn btn-ghost" type="button" data-copy={(o.totalCents / 100).toFixed(2)}>Copy</button></dd>
+          <dt>Reference</dt><dd><code>{o.payReference}</code> <button class="btn btn-ghost" type="button" data-copy={o.payReference}>Copy</button></dd>
+          <dt>Pay to</dt><dd>{cfg.paynow_merchant_name}</dd>
+        </dl>
+        <ol class="small">
+          <li>Open your banking app and scan the QR (or save it and upload it in the app).</li>
+          <li>Check the amount is exactly {amount} and the reference is {o.payReference}.</li>
+          <li>Pay, then tap "I have paid" below.</li>
+        </ol>
+        {!o.customerSaysPaidAt && (
+          <form method="post"><input type="hidden" name="action" value="paid" /><button class="btn btn-block" type="submit">I have paid</button></form>
+        )}
+        <p class="small muted">We confirm every payment by hand against our bank account. Your order is confirmed only after that.</p>
+      </section>
+      <aside class="summary" aria-label="Order summary">
+        <h2>Summary</h2>
+        <ul class="plain">{o.items.map((i) => <li class="order-row"><span>{i.title}</span><span>{formatSGD(cents(i.priceCents))}</span></li>)}</ul>
+        <p><a href={`/order/${o.id}`}>Order status page</a> — keep this link to check your order.</p>
+      </aside>
+    </div>
+  </div>
+</Shop>

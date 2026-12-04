@@ -91,13 +91,32 @@ function itemFrom(el: HTMLElement): Item | null {
   return id && slug && title && price && sku ? { id, slug, title, price, sku } : null;
 }
 
+/* Signed-in wishlists also live on the account. The device list merges once per session. */
+const signedIn = document.body.dataset.signedIn === "1";
+async function syncWish(body: { add?: string[]; remove?: string }): Promise<void> {
+  try {
+    await fetch("/api/wishlist", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" });
+  } catch { /* offline: the device list still has it */ }
+}
+if (signedIn) {
+  try {
+    if (!sessionStorage.getItem("sy.wsync")) {
+      const ids = read("wish").map((i) => i.id);
+      if (ids.length) void syncWish({ add: ids });
+      sessionStorage.setItem("sy.wsync", "1");
+    }
+  } catch { /* storage blocked */ }
+}
+
 /* Wishlist hearts (cards carry only the slug; details come from the nearest card or page) */
 for (const btn of $$<HTMLButtonElement>("[data-wish]")) {
   btn.addEventListener("click", () => {
     const host = btn.closest<HTMLElement>("[data-item]") ?? document.querySelector<HTMLElement>(`[data-item][data-slug="${CSS.escape(btn.dataset.wish ?? "")}"]`);
     const item = host ? itemFrom(host) : null;
     if (!item) return;
-    toast(toggle("wish", item) ? "Saved to your wishlist" : "Removed from your wishlist");
+    const on = toggle("wish", item);
+    toast(on ? "Saved to your wishlist" : "Removed from your wishlist");
+    if (signedIn) void syncWish(on ? { add: [item.id] } : { remove: item.id });
   });
 }
 
@@ -197,6 +216,20 @@ for (const el of $$<HTMLElement>("[data-countdown]")) {
 for (const sel of $$<HTMLSelectElement>("select[data-autosubmit]")) {
   sel.addEventListener("change", () => sel.form?.requestSubmit());
 }
+
+/* Checkout links carry the bag's ids; the server re-checks every piece and price. */
+function checkoutHref(): string {
+  const ids = read("bag").map((i) => i.id).slice(0, 10);
+  return ids.length ? `/checkout?items=${ids.join(",")}` : "/checkout";
+}
+for (const a of $$<HTMLAnchorElement>("a[data-checkout]")) {
+  a.addEventListener("click", () => { a.href = checkoutHref(); });
+}
+if (document.querySelector("[data-checkout-from-bag]") && read("bag").length) location.replace(checkoutHref());
+
+/* After an order is placed, its pieces leave the bag. */
+const placed = document.querySelector<HTMLElement>("[data-clear-bag]");
+if (placed) for (const slug of (placed.dataset.clearBag ?? "").split(",")) if (slug) remove("bag", slug);
 
 document.addEventListener("sy:lists", renderLists);
 window.addEventListener("storage", renderLists);

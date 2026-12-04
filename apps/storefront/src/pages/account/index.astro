@@ -1,19 +1,63 @@
 ---
 import Shop from "../../layouts/Shop.astro";
 import Icon from "../../components/Icon.astro";
+import AccountNav from "../../components/AccountNav.astro";
+import { db } from "../../lib/data.ts";
+import { message, dmy } from "../../lib/format.ts";
+import { passkeysFor, updateProfile } from "@sy/db";
+import { sgPhone, z } from "@sy/shared";
+const me = Astro.locals.customer;
+let { ok, error } = message(Astro.url);
+if (me && Astro.request.method === "POST") {
+  const fd = await Astro.request.formData();
+  const p = z.object({ name: z.string().trim().max(120), phone: z.union([sgPhone, z.literal("")]) }).safeParse({ name: fd.get("name"), phone: fd.get("phone") ?? "" });
+  if (p.success) { await updateProfile(db(), me.id, p.data); return Astro.redirect("/account?ok=saved", 303); }
+  error = "Enter an 8-digit Singapore mobile number, or leave it empty.";
+}
+const keys = me ? await passkeysFor(db(), me.id) : [];
 ---
-<Shop title="Sign in" description="Sign in to your Six Yards account." noindex>
+<Shop title={me ? "Your account" : "Sign in"} description="Sign in to your Six Yards account." noindex>
   <div class="container section">
-    <div class="panel prose">
-      <h1>Sign in</h1>
-      <p class="notice">Design preview. Accounts open with Step 3.</p>
-      <p>No passwords. Use a passkey (your phone's fingerprint or face unlock) or your Google account.</p>
-      <p><button class="btn btn-block" type="button" disabled aria-disabled="true"><Icon name="lock" />Continue with a passkey</button></p>
-      <p><button class="btn btn-outline btn-block" type="button" disabled aria-disabled="true">Continue with Google</button></p>
-      <p class="small muted">By continuing you agree to our <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a>. We never sell your data.</p>
-    </div>
-    <nav class="account-nav section" aria-label="Account">
-      <a href="/account/orders">Orders</a><a href="/account/wishlist">Wishlist</a><a href="/account/addresses">Addresses</a><a href="/account/privacy">Privacy and data</a>
-    </nav>
+    {me && <AccountNav current="account" />}
+    <h1>{me ? "Your account" : "Sign in or create an account"}</h1>
+    {ok && <p class="notice" role="status">{ok}</p>}
+    {error && <p class="notice notice-error" role="alert">{error}</p>}
+    <p class="notice" role="status" data-auth-status hidden></p>
+    {!me ? (
+      <div class="panel prose">
+        <p>No passwords. Use a passkey (your phone's fingerprint or face unlock) or your Google account.</p>
+        <p><button class="btn btn-block" type="button" data-passkey="login"><Icon name="lock" />Sign in with a passkey</button></p>
+        <p><button class="btn btn-outline btn-block" type="button" data-passkey="register">Create an account with a passkey</button></p>
+        <p><a class="btn btn-outline btn-block" href="/api/auth/google/start">Continue with Google</a></p>
+        <label class="check"><input type="checkbox" data-newsletter /><span>Send me news about new arrivals (optional).</span></label>
+        <p class="small muted">By continuing you agree to our <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a>. We never sell your data. You do not need an account to buy.</p>
+      </div>
+    ) : (
+      <div class="two-col">
+        <form class="panel" method="post">
+          <h2>Your details</h2>
+          <p class="small muted">Used to fill in checkout faster. Optional.</p>
+          <div class="field"><label for="name">Name</label><input id="name" name="name" value={me.name} maxlength="120" autocomplete="name" /></div>
+          <div class="field"><label for="phone">Mobile number</label><input id="phone" name="phone" value={me.phone} inputmode="tel" autocomplete="tel" maxlength="12" /></div>
+          <button class="btn" type="submit">Save</button>
+        </form>
+        <div class="panel stack">
+          <h2>Ways to sign in</h2>
+          <ul class="plain">
+            {keys.map((k, i) => (
+              <li class="order-row"><span>Passkey {i + 1} · added {dmy(k.createdAt)}</span>
+                <form method="post" action="/api/auth/passkey/remove"><input type="hidden" name="id" value={k.id} /><button class="btn btn-ghost" type="submit">Remove</button></form></li>
+            ))}
+            <li class="order-row"><span>Google</span><span>{me.googleSub ? "Linked" : <a href="/api/auth/google/start">Link Google</a>}</span></li>
+          </ul>
+          <p><button class="btn btn-outline" type="button" data-passkey="add">Add a passkey on this device</button></p>
+          <form method="post" action="/api/auth/logout" class="share">
+            <button class="btn btn-outline" type="submit">Sign out</button>
+            <button class="btn btn-ghost" type="submit" name="everywhere" value="1">Sign out on all devices</button>
+          </form>
+        </div>
+      </div>
+    )}
   </div>
+  <script src="../../scripts/account.ts"></script>
 </Shop>
