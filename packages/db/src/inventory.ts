@@ -1,0 +1,152 @@
+/** Admin inventory. Cost data is read/written only through the *Private functions, which routes gate on inventory.cost.*. */
+import { assertTransition, SAREE_TRANSITIONS, floorPrice, lowestSafeDiscount, randomId, cents,
+  type SareeInput, type SareePrivateInput, type SareeStatus, type Cents } from "@sy/shared";
+import type { Db } from "./db.ts";
+import { audit } from "./audit.ts";
+
+export interface AdminSaree {
+  id: string; sku: string; slug: string; title: string; story: string; type: string; fabric: string;
+  weave: string; origin: string; bodyColour: string; borderColour: string; design: string; occasion: string;
+  zari: string; blouse: string; lengthCm: number; weightG: number | null; priceCents: number;
+  status: SareeStatus; location: "SG" | "IN"; publishedAt: string | null; updatedAt: string; version: number;
+  photoCount: number;
+}
+
+const ADMIN_COLUMNS = `s.id, s.sku, s.slug, s.title, s.story, s.type, s.fabric, s.weave, s.origin, s.body_colour AS bodyColour,
+  s.border_colour AS borderColour, s.design, s.occasion, s.zari, s.blouse, s.length_cm AS lengthCm, s.weight_g AS weightG,
+  s.price_cents AS priceCents, s.status, s.location, s.published_at AS publishedAt, s.updated_at AS updatedAt, s.version,
+  (SELECT count(*) FROM photos p WHERE p.saree_id = s.id) AS photoCount`;
+const SQL_LIST = `SELECT ${ADMIN_COLUMNS} FROM sarees s
+  WHERE (?1 = '' OR s.status = ?1)
+    AND (?2 = '' OR instr(lower(s.sku || ' ' || s.title), lower(?2)) > 0)
+  ORDER BY s.updated_at DESC LIMIT ?3 OFFSET ?4`;
+const SQL_GET = `SELECT ${ADMIN_COLUMNS} FROM sarees s WHERE s.id = ?`;
+const SQL_INSERT = `INSERT INTO sarees (id, sku, slug, title, story, type, fabric, weave, origin, body_colour, border_colour,
+  design, occasion, zari, blouse, length_cm, weight_g, price_cents, location)
+  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)`;
+const SQL_UPDATE = `UPDATE sarees SET sku = ?2, slug = ?3, title = ?4, story = ?5, type = ?6, fabric = ?7, weave = ?8, origin = ?9,
+  body_colour = ?10, border_colour = ?11, design = ?12, occasion = ?13, zari = ?14, blouse = ?15, length_cm = ?16,
+  weight_g = ?17, price_cents = ?18, location = ?19, version = version + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+  WHERE id = ?1 AND version = ?20`;
+const SQL_STATUS = `UPDATE sarees SET status = ?2, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'),
+  published_at = CASE WHEN ?2 IN ('available','coming_soon') THEN coalesce(published_at, strftime('%Y-%m-%dT%H:%M:%fZ','now')) ELSE published_at END,
+  version = version + 1 WHERE id = ?1 AND status = ?3`;
+
+export const slugify = (title: string, sku: string): string =>
+  `${title}-${sku}`.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+
+const values = (id: string, s: SareeInput) => [
+  id, s.sku, s.slug ?? slugify(s.title, s.sku), s.title, s.story, s.type, s.fabric, s.weave, s.origin, s.bodyColour,
+  s.borderColour, s.design, s.occasion, s.zari, s.blouse, s.lengthCm, s.weightG, s.priceCents, s.location,
+];
+
+export async function listAdmin(db: Db, opts: { status?: string; q?: string; limit?: number; offset?: number } = {}) {
+  const r = await db.prepare(SQL_LIST).bind(opts.status ?? "", opts.q ?? "", opts.limit ?? 50, opts.offset ?? 0).all<AdminSaree>();
+  return r.results;
+}
+
+export async function getAdmin(db: Db, id: string): Promise<AdminSaree | null> {
+  return db.prepare(SQL_GET).bind(id).first<AdminSaree>();
+}
+
+export async function createSaree(db: Db, actor: string, input: SareeInput): Promise<string> {
+  const id = randomId();
+  await db.prepare(SQL_INSERT).bind(...values(id, input)).run();
+  await audit(db, { actor, action: "saree.create", target: id, details: { sku: input.sku } });
+  return id;
+}
+
+/** Optimistic concurrency: fails with "stale" if someone else saved first. */
+export async function updateSaree(db: Db, actor: string, id: string, version: number, input: SareeInput): Promise<void> {
+  const r = await db.prepare(SQL_UPDATE).bind(...values(id, input), version).run();
+  if (r.meta.changes !== 1) throw new Error("stale");
+  await audit(db, { actor, action: "saree.update", target: id, details: { sku: input.sku, priceCents: input.priceCents } });
+}
+
+export async function setSareeStatus(db: Db, actor: string, id: string, to: SareeStatus, reason = ""): Promise<void> {
+  const cur = await db.prepare("SELECT status FROM sarees WHERE id = ?").bind(id).first<{ status: SareeStatus }>();
+  if (!cur) throw new Error("not_found");
+  if (to === "reserved" || cur.status === "reserved") throw new Error("use_reservations"); // holds go through reservations
+  assertTransition("saree", SAREE_TRANSITIONS, cur.status, to);
+  const r = await db.prepare(SQL_STATUS).bind(id, to, cur.status).run();
+  if (r.meta.changes !== 1) throw new Error("stale");
+  await audit(db, { actor, action: "saree.status", target: id, details: { from: cur.status, to, reason } });
+}
+
+// ───────── Owner-only cost data ─────────
+export interface PrivateView { costCents: number; supplier: string; notes: string; floorCents: Cents; safeDiscountCents: Cents }
+
+export async function getPrivate(db: Db, id: string): Promise<PrivateView | null> {
+  const r = await db.prepare(`SELECT p.cost_cents AS costCents, p.supplier, p.notes, s.price_cents AS priceCents
+    FROM saree_private p JOIN sarees s ON s.id = p.saree_id WHERE p.saree_id = ?`)
+    .bind(id).first<{ costCents: number; supplier: string; notes: string; priceCents: number }>();
+  if (!r) return null;
+  const cost = cents(r.costCents);
+  return { costCents: r.costCents, supplier: r.supplier, notes: r.notes, floorCents: floorPrice(cost), safeDiscountCents: lowestSafeDiscount(cents(r.priceCents), cost) };
+}
+
+export async function setPrivate(db: Db, actor: string, id: string, p: SareePrivateInput): Promise<void> {
+  await db.prepare(`INSERT INTO saree_private (saree_id, cost_cents, supplier, notes) VALUES (?1, ?2, ?3, ?4)
+    ON CONFLICT(saree_id) DO UPDATE SET cost_cents = ?2, supplier = ?3, notes = ?4, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`)
+    .bind(id, p.costCents, p.supplier, p.notes).run();
+  await audit(db, { actor, action: "saree.cost", target: id }); // the amount is not logged
+}
+
+/** Price below floor needs the owner to confirm explicitly. */
+export async function belowFloor(db: Db, id: string, priceCents: number): Promise<boolean> {
+  const r = await db.prepare("SELECT cost_cents AS c FROM saree_private WHERE saree_id = ?").bind(id).first<{ c: number }>();
+  return r ? priceCents < floorPrice(cents(r.c)) : false;
+}
+
+// ───────── Photos ─────────
+export const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+export const PHOTO_MAX_PER_SAREE = 7;
+export const PHOTO_TOTAL_CAP_BYTES = 2 * 1024 ** 3;
+
+export async function photoUsage(db: Db): Promise<{ bytes: number }> {
+  const r = await db.prepare("SELECT coalesce(sum(bytes), 0) AS bytes FROM photos").first<{ bytes: number }>();
+  return { bytes: r?.bytes ?? 0 };
+}
+
+export async function addPhoto(db: Db, actor: string, p: { sareeId: string; key: string; alt: string; width: number; height: number; bytes: number }) {
+  const n = await db.prepare("SELECT count(*) AS n FROM photos WHERE saree_id = ?").bind(p.sareeId).first<{ n: number }>();
+  if ((n?.n ?? 0) >= PHOTO_MAX_PER_SAREE) throw new Error("too_many_photos");
+  const used = await photoUsage(db);
+  if (used.bytes + p.bytes > PHOTO_TOTAL_CAP_BYTES) throw new Error("storage_cap");
+  const id = randomId();
+  await db.prepare("INSERT INTO photos (id, saree_id, key, alt, width, height, bytes, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .bind(id, p.sareeId, p.key, p.alt, p.width, p.height, p.bytes, n?.n ?? 0).run();
+  await audit(db, { actor, action: "photo.add", target: p.sareeId, details: { photo: id } });
+  return id;
+}
+
+export async function listPhotos(db: Db, sareeId: string) {
+  const r = await db.prepare("SELECT id, key, alt, width, height, bytes, sort FROM photos WHERE saree_id = ? ORDER BY sort, created_at")
+    .bind(sareeId).all<{ id: string; key: string; alt: string; width: number; height: number; bytes: number; sort: number }>();
+  return r.results;
+}
+
+export async function removePhoto(db: Db, actor: string, photoId: string): Promise<string | null> {
+  const row = await db.prepare("SELECT key, saree_id AS sareeId FROM photos WHERE id = ?").bind(photoId).first<{ key: string; sareeId: string }>();
+  if (!row) return null;
+  await db.prepare("DELETE FROM photos WHERE id = ?").bind(photoId).run();
+  await audit(db, { actor, action: "photo.remove", target: row.sareeId, details: { photo: photoId } });
+  return row.key;
+}
+
+export async function movePhoto(db: Db, photoId: string, sort: number): Promise<void> {
+  await db.prepare("UPDATE photos SET sort = ? WHERE id = ?").bind(sort, photoId).run();
+}
+
+// ───────── Attributes ─────────
+export async function listAttributes(db: Db) {
+  return (await db.prepare("SELECT kind, value, sort FROM attributes ORDER BY kind, sort, value").all<{ kind: string; value: string; sort: number }>()).results;
+}
+export async function addAttribute(db: Db, actor: string, kind: string, value: string) {
+  await db.prepare("INSERT OR IGNORE INTO attributes (kind, value) VALUES (?, ?)").bind(kind, value).run();
+  await audit(db, { actor, action: "attribute.add", target: kind, details: { value } });
+}
+export async function removeAttribute(db: Db, actor: string, kind: string, value: string) {
+  await db.prepare("DELETE FROM attributes WHERE kind = ? AND value = ?").bind(kind, value).run();
+  await audit(db, { actor, action: "attribute.remove", target: kind, details: { value } });
+}

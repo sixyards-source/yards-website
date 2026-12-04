@@ -31,6 +31,11 @@ export default tseslint.config(
         },
       ],
       "security/detect-object-injection": "off",
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", destructuredArrayIgnorePattern: "^_" }],
     },
+  },
+  {
+    files: ["**/test/**", "**/e2e/**"],
+    rules: { "@typescript-eslint/no-non-null-assertion": "off", "security/detect-non-literal-fs-filename": "off" },
   },
 );

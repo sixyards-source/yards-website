@@ -1,0 +1,43 @@
+/** Owner-editable settings with typed defaults. Unknown keys are rejected. */
+import type { Db } from "./db.ts";
+
+export const SETTING_DEFAULTS = {
+  hold_minutes: 120,
+  shipping_cents: 0,
+  self_collect: false,
+  returns_window_days: 7,
+  retention_order_years: 5,
+  retention_inactive_years: 2,
+  paynow_merchant_name: "SIX YARDS",
+  whatsapp: "+6565564354",
+  instagram: "six.yard.stories",
+} as const;
+
+export type SettingKey = keyof typeof SETTING_DEFAULTS;
+export type Settings = { -readonly [K in SettingKey]: (typeof SETTING_DEFAULTS)[K] extends boolean ? boolean : (typeof SETTING_DEFAULTS)[K] extends number ? number : string };
+
+const isKey = (k: string): k is SettingKey => Object.hasOwn(SETTING_DEFAULTS, k);
+
+function decode(key: SettingKey, raw: string): Settings[SettingKey] {
+  const def = SETTING_DEFAULTS[key];
+  if (typeof def === "number") {
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : def;
+  }
+  if (typeof def === "boolean") return raw === "true";
+  return raw;
+}
+
+export async function getSettings(db: Db): Promise<Settings> {
+  const out: Record<string, unknown> = { ...SETTING_DEFAULTS };
+  const r = await db.prepare("SELECT key, value FROM settings").all<{ key: string; value: string }>();
+  for (const row of r.results) if (isKey(row.key)) out[row.key] = decode(row.key, row.value);
+  return out as Settings;
+}
+
+export async function setSetting(db: Db, key: string, value: string | number | boolean): Promise<void> {
+  if (!isKey(key)) throw new Error("unknown_setting");
+  if (typeof SETTING_DEFAULTS[key] !== typeof value) throw new Error("bad_setting_type");
+  await db.prepare("INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, strftime('%Y-%m-%dT%H:%M:%fZ','now')) ON CONFLICT(key) DO UPDATE SET value = ?2, updated_at = excluded.updated_at")
+    .bind(key, String(value)).run();
+}
