@@ -1,24 +1,31 @@
 # Security controls (status)
 
-Legend: done, partial, todo, n/a. Control ids follow the master prompt §4.
+Legend: done, partial, todo. Control ids follow the master prompt §4.
 
 | Id | Control | Status | Notes |
 |---|---|---|---|
-| S7 | Strict schemas, bound SQL only | partial | zod installed; lint bans interpolated `prepare`/`exec` |
-| S8 | No HTML from strings, no eval | done | ESLint bans |
-| S9 | Security headers | done | Coming soon (`public/_headers`, worker) and storefront wrapper (`apps/storefront/src/server/security.ts`) |
-| S10 | Generic errors with request id | done | API `onError` |
-| S12 | Idempotency keys | todo | Step 4 |
-| S14 | Money in integer cents, server pricing | partial | `packages/shared/src/money.ts`, `pricing.ts` |
-| S5 | Roles + `can()` deny by default | partial | `packages/shared/src/policy.ts` + tests; routes in Step 2 |
-| S15 | Append-only tables | todo | Step 2 migrations |
-| S16 | Leak test | todo | Step 2 |
-| S19 | Secrets only in Cloudflare/GitHub stores | done | none in repo; gitleaks in CI |
+| S5 | Roles + `can()` deny by default | done | `packages/shared/src/policy.ts`; every admin page guarded; e2e authorisation matrix (`apps/admin/e2e/authz.spec.ts`) |
+| S6 | Admin identity | done | Cloudflare Access JWT (RS256, aud/iss/exp) + TOTP step-up for money, cost, settings, team; dev bypass only on localhost with `ENVIRONMENT=dev` |
+| S7 | Strict schemas, bound SQL only | done | zod `.strict()` on every input; constant SQL; lint bans interpolated SQL |
+| S8 | No HTML from strings, no eval | done | ESLint bans; QR is an SVG path attribute |
+| S9 | Security headers | done | CSP `default-src 'self'`, HSTS, nosniff, frame-ancestors none, Referrer/Permissions-Policy on both apps |
+| S10 | Generic errors with request id | done | API `onError`; no stack traces to clients |
+| S11 | CSRF | done | Origin + Sec-Fetch-Site check in worker and middleware; Astro `checkOrigin`; e2e checks cross-site POST = 403 |
+| S12 | Idempotency keys | done | checkout key, unique in D1 |
+| S13 | Rate limits | done | D1 buckets keyed by hashed IP: checkout, tracking, enquiries, order actions, auth |
+| S14 | Money in integer cents, server pricing | done | prices read from D1 at order time; DB CHECK on totals |
+| S15 | Append-only tables | done | triggers on audit, order/stock events, payments; hash-chained audit |
+| S16 | Leak test | done | DB column test + e2e crawler for cost/floor/PII markers |
+| S17 | Sessions | done | `__Host-` cookies on HTTPS, HttpOnly, SameSite=Lax, token stored only as SHA-256; single-use auth challenges |
+| S18 | Uploads | done | browser re-encode to WebP; server checks RIFF/WEBP, size, dimensions, rejects EXIF/XMP; private bucket for returns |
+| S19 | Secrets only in Cloudflare/GitHub stores | done | none in repo; gitleaks in CI; deploy reads D1 ids from repo variables |
 | S20 | 2FA, branch protection | partial | branch protection is paid on private repos (DECISIONS 005) |
-| S21 | DNSSEC, CAA, WAF | todo | needs DNS/zone edit token |
-| S22 | Supply chain | done | lockfile, `npm ci`, audit, osv-scanner, gitleaks, Semgrep, Dependabot |
-| S30 | No trackers | done | no third-party requests; e2e fails on any external request |
+| S21 | DNSSEC, CAA, WAF | todo | needs zone edit token (`scripts/provision.md` §3) |
+| S22 | Supply chain | done | exact pins ≥ 14 days, `ignore-scripts`, audit, osv-scanner, Semgrep, SBOM artifact |
+| S23 | DAST | done | ZAP baseline in CI; full scan + independent pentest before launch |
+| S24 | PDPA | partial | export/delete/consents done; retention purge job todo (`docs/PDPA.md`) |
+| S30 | No trackers | done | e2e fails on any external request |
 | S31 | Prelaunch gate | done | `LAUNCHED=false` serves only Coming soon; e2e covers it |
-| S32 | Accessibility | partial | axe in e2e (WCAG 2.2 AA, serious/critical fail) |
+| S32 | Accessibility | done | axe (WCAG 2.2 AA) on every page at 390/1280 px |
 
-Accepted risks: none yet.
+Accepted risks: guest order page is reachable by anyone holding its link (DECISIONS 015); local dev bypass for admin (localhost + dev only).

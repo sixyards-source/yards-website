@@ -24,7 +24,12 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build -w @sy/storefront
+      - run: npm run build -w @sy/admin
       - run: npm audit --omit=dev --audit-level=moderate
+      - name: SBOM (CycloneDX)
+        run: npm sbom --sbom-format cyclonedx --omit dev > sbom.cdx.json
+      - uses: actions/upload-artifact@v4
+        with: { name: sbom, path: sbom.cdx.json, retention-days: 30 }
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -37,6 +42,30 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: apps/storefront
       - run: npm run e2e -w @sy/storefront
+      - run: npm run e2e -w @sy/admin
+  zap:
+    # OWASP ZAP passive baseline against the local storefront (free, runs in Docker on the runner).
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build -w @sy/storefront && npm run db:e2e -w @sy/storefront
+      - name: start storefront
+        working-directory: apps/storefront
+        run: |
+          nohup npx wrangler dev --port 8791 --ip 0.0.0.0 --persist-to .wrangler/e2e > /tmp/wrangler.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:8791/health && break; sleep 2; done
+      - name: ZAP baseline
+        run: |
+          docker run --rm --network host -v "$PWD/.zap:/zap/wrk:rw" -t ghcr.io/zaproxy/zaproxy:2.16.1 \
+            zap-baseline.py -t http://localhost:8791/ -c rules.tsv -m 3 -I -r zap.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: zap-report, path: .zap/zap.html, retention-days: 30 }
   security:
     runs-on: ubuntu-latest
     timeout-minutes: 10

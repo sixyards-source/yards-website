@@ -1,0 +1,32 @@
+# PDPA pack (Singapore) — draft, owner to confirm
+
+## What personal data we hold, and why
+| Data | Where | Purpose | Kept |
+|---|---|---|---|
+| Name, mobile, delivery address | `orders` | Deliver the order, contact about it | 5 years (accounting), then anonymised (D7 default) |
+| Phone HMAC | `orders.phone_hash` | Order tracking without searching by phone | With the order |
+| Account: name, phone, email (Google only), passkeys, addresses | `customers`, `passkeys`, `addresses` | Sign-in, faster checkout | Until deleted, or 2 years inactive (D7 default) |
+| Consents (version, time) | `consents` | Prove consent (terms, newsletter) | With the account |
+| Enquiries: name, phone, message | `enquiries` | Reply to the question | 1 year (owner to confirm) |
+| Return photos | private R2 `r/…` | Assess a return | Until the return closes + 90 days |
+| Hashed IP buckets | `rate_limits` | Abuse protection | Expire within the hour |
+**Retention is not yet enforced automatically**: a cron purge job (anonymise old orders, delete inactive accounts, enquiries, closed-return photos) is a pre-launch todo. Periods above are defaults for the owner to confirm.
+
+No card data (PayNow only). No analytics, ad trackers or third-party scripts. Logs carry ids only, never names, phones or addresses.
+
+## Customer rights
+- Access/portability: Account > Privacy > Download my data (JSON).
+- Deletion: Account > Privacy > Delete (refused while orders are open; then anonymised, invoices kept as the law requires).
+- Correction: account profile and addresses; or ask on WhatsApp.
+- Withdraw newsletter consent: Account > Privacy.
+
+## Data Protection Officer
+Owner to name (D7). Contact published on `/privacy`.
+
+## Breach runbook
+1. Contain: revoke the Cloudflare token, rotate `PHONE_HASH_KEY`-independent secrets, sign out all customer sessions (`DELETE FROM sessions`), disable the affected route.
+2. Assess within 30 days of awareness. If significant harm likely or ≥ 500 people affected: notify PDPC **within 3 calendar days** of that assessment, and affected people as soon as practicable.
+3. Record facts, timeline, decisions in a private incident note (not in the repo).
+
+## Processors
+Cloudflare (hosting, D1, R2, email to owner), Google (sign-in only, if the customer chooses it). Data region: D1 `apac` hint.

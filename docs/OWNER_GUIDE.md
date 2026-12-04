@@ -1,0 +1,30 @@
+# Owner guide (admin)
+
+Sign in at `admin.sixyards.store` with your Access email. Owner-only screens (cost, finance, settings, team, refunds, reversals) ask for your 6-digit authenticator code every 15 minutes.
+
+## Daily
+- **Dashboard**: pending payments, holds ending soon, new enquiries.
+- **Orders > Pending payment**: match the PayNow reference and amount in your bank app, then **Confirm** (enter the bank reference). Wrong or missing payment: **Reject** (pieces go back on sale) or **Extend** the hold.
+- **Ship**: mark Packed, print the slip, add courier and tracking link, mark Shipped, then Delivered.
+- **Enquiries**: reply on WhatsApp, then mark Replied.
+
+## Stock
+- **Inventory > New**: new pieces start as Draft. Add up to 7 photos (resized on your device, location data removed). Publish when ready.
+- India pieces show "Coming soon" with an enquiry button; they cannot be reserved until marked as in Singapore.
+- **Cost and floor price** are only visible to you; the "lowest safe discount" helps on DMs.
+- **CSV import**: always run the dry run first; nothing is saved until you confirm.
+
+## Instagram / WhatsApp sales
+- **Holds**: hold a piece for a DM customer (it disappears from the shop as Reserved).
+- **Orders > New**: create the order; it takes over the hold and gives a PayNow page link to send.
+
+## After-sale
+- Returns: approve/decline, mark received, then **Refund** (full or partial). Credit notes number themselves.
+- Reviews: publish or hide. Only verified buyers can write one.
+
+## Content and settings
+- Banner, Instagram picks, and policy pages (Privacy, Terms, Shipping and returns): each publish creates a new version.
+- Settings: hold time, shipping fee, self-collection, returns window, retention.
+
+## Never
+Share admin access outside Access; paste customer details into chats with tools; change prices on a reserved piece.

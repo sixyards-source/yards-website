@@ -1,5 +1,5 @@
 name: deploy-prod
-# Manual only. Production never deploys on push.
+# Manual only. Production never deploys on push. LAUNCHED stays "false" in wrangler.jsonc until the owner approves launch.
 on:
   workflow_dispatch:
     inputs:
@@ -14,7 +14,8 @@ jobs:
   deploy:
     if: ${{ github.event.inputs.confirm == 'DEPLOY' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    environment: production
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -22,10 +23,8 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
-      - run: npm run build -w @sy/storefront
-        env: { CLOUDFLARE_ENV: production }
-      - run: npx wrangler deploy
-        working-directory: apps/storefront
+      - run: scripts/deploy.sh production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_ID: ${{ vars.D1_PROD_ID }}

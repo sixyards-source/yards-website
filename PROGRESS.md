@@ -1,17 +1,32 @@
 # Progress
 
-## Step 0 — Skeleton (code done; Cloudflare setup waiting)
-- done: Coming soon hardened (headers, favicon.ico, 400 px logo, a11y), pinned wrangler
-- done: npm workspaces, TS strict, ESLint security bans, Vitest
-- done: `packages/shared` (money, pricing, state machines, policy, ids, PayNow QR + CRC) with 19 tests
-- done: `apps/storefront` (Astro on Workers, Hono `/api`, `LAUNCHED` flag, security headers)
-- done: CI, staging deploy, manual prod deploy workflows (need repo secrets)
-- waiting: Cloudflare token with D1/R2/Access/DNS edit; repo owner adds `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` secrets; card + billing alert for R2; Workers Builds auto-deploy switched off
+Live site: still Coming soon (unchanged). Everything below runs locally (Miniflare D1/R2/cron) and in CI. Nothing is deployed to Cloudflare yet.
 
-## Step 1 — Design system + pages (waiting for owner design sign-off)
-- done: tokens, 3 theme directions on `/design` (A Heritage, B Gallery, C Warm), self-hosted fonts
-- done: header, mega menu, drawers (menu, search, bag), product card, gallery, filters, sticky reserve bar, toasts, footer
-- done: Home, Shop (filters/sort/paging as URL params), Product (Buy now, WhatsApp, JSON-LD), Bag, Checkout, Pay, Track, Account (wishlist, orders, addresses, privacy), content pages, 404 — fake `SY-DEMO` data
-- done: bag, wishlist, recently viewed on device only (localStorage, validated)
-- done: e2e (Playwright + axe) on 21 pages at 390/1280 px: no console/CSP errors, no external requests, no overflow, no serious a11y issues; prelaunch blocks everything but Coming soon
-- waiting: owner picks a theme; 10–15 real photos and 3 captions
+## Step 0 — Skeleton: code done; Cloudflare setup waiting (see `scripts/provision.md`)
+## Step 1 — Design system: done; owner to pick theme A/B/C any time before launch (Heritage is the working theme)
+
+## Step 2 — Catalogue + admin: done
+- D1 schema with trigger-enforced invariants (one hold per saree, SG-only holds, status flows, append-only history, gapless numbers); hash-chained audit log
+- Admin: Access JWT, roles, TOTP step-up; inventory CRUD, browser WebP photos to R2, CSV import with dry run, attributes, owner-only cost/floor/safe discount, settings, audit
+- Storefront reads D1: filters, search, sort, sitemap, JSON-LD, India pieces enquiry-only
+
+## Step 3 — Accounts: done
+- Passkeys (create, sign in, add, remove), Google OIDC (state, nonce, PKCE; live once the OAuth client exists), hashed sessions, sign out everywhere
+- Wishlist sync, addresses, newsletter consent, data export, delete/anonymise
+
+## Step 4 — Checkout + PayNow: done (test mode)
+- Checkout with server pricing and idempotency, holds, 5-min cron expiry, PayNow page (QR, countdown, copy, "I have paid"), order page, tracking by number + phone
+- Admin pending payments (confirm/reject/extend), manual orders, DM holds; owner email alerts via outbox
+- 50-parallel race test: exactly 1 wins
+
+## Steps 5–6 — Fulfilment, back office, engagement: done
+- Shipping/tracking, slip, address edit, invoices + credit notes, refunds, returns with private photos, reversals, customers (masked for Support, merge), reviews, finance + reconciliation CSV
+- Enquiries + appointments, verified reviews on product pages, banner, Instagram picks, versioned policy pages
+
+## Step 7 — Hardening: in place
+- Tests: db 37, shared 25, storefront e2e (pages, flows, leak crawler), admin e2e (pages, authorisation matrix across 22 routes × 3 roles)
+- CI: typecheck, lint, unit, both e2e suites, audit, SBOM, gitleaks, Semgrep, osv-scanner, ZAP baseline
+- Docs: `docs/PDPA.md`, `docs/OWNER_GUIDE.md`, `docs/runbooks/restore-drill.md`, `scripts/provision.md`, `scripts/load.mjs` (local: 200 req, p95 89 ms, 0 errors)
+
+## Before launch (STOP points)
+Owner theme pick; real photos/captions; D1 business registration, D2 PayNow account; secrets + token + provisioning; S$1 real PayNow test; retention purge job; restore drill on staging; independent pentest; then `LAUNCHED=true`.

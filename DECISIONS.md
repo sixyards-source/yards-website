@@ -11,3 +11,12 @@
 | 007 | 04-12-2026 | Master prompt wins over PDF: photos only, no Sheet link, cron + outbox, no Workers Paid | Scope rule |
 | 008 | 04-12-2026 | Production deploys only by manual workflow; Coming soon until `LAUNCHED=true` | Master prompt §1.4 |
 | 009 | 04-12-2026 | Direct dependencies pinned to releases at least 14 days old; `ws` overridden to a patched version | Supply chain hygiene |
+| 010 | 04-12-2026 | Admin is server-rendered Astro (not a React SPA) | No client framework to ship or patch; same headers, CSRF and guards as the storefront; fewer dependencies |
+| 011 | 04-12-2026 | Owner-decision defaults (owner to confirm): D3 Turnstile off; D4 hold 120 min, owner/staff confirm payments; D5 returns text DRAFT, 7-day window; D6 shipping S$0, self-collect off; D7 retention 5 y orders / 2 y inactive accounts | Lets the build continue; all editable in admin Settings |
+| 012 | 04-12-2026 | CSP without `upgrade-insecure-requests` | HSTS covers it; the directive breaks local http testing |
+| 013 | 04-12-2026 | Photos served same-origin at `/img/` through the Worker + Cache API, not an `img.` subdomain | CSP stays `'self'`; no extra DNS; cache keeps CPU and R2 reads low |
+| 014 | 04-12-2026 | Owner alerts via Email Routing `send_email` to verified addresses only, from the 5-minute cron outbox; ids only | Free on Workers Free; no customer data leaves Cloudflare |
+| 015 | 04-12-2026 | Order page URL (128-bit random id) is the guest's access key; it shows status and items only, never address or phone | Guests need no account; tracking by order number + phone is rate limited |
+| 016 | 04-12-2026 | Phone kept as an HMAC for lookup (plus plain on the order for delivery); IPs only as hashed rate-limit buckets | PDPA minimisation |
+| 017 | 04-12-2026 | Return photos in a private R2 bucket; staff view them only through admin | Not public, not cacheable |
+| 018 | 04-12-2026 | Deploys skip cleanly until secrets exist; D1 ids come from repo variables, not git | No IDs in the repo |

@@ -1,0 +1,6 @@
+10038	FAIL	(Content Security Policy header not set)
+10020	FAIL	(Missing anti-clickjacking header)
+10021	FAIL	(X-Content-Type-Options missing)
+10035	IGNORE	(HSTS: local run is plain http; HSTS is set on https only)
+10010	FAIL	(Cookie no HttpOnly)
+10054	FAIL	(Cookie without SameSite)
