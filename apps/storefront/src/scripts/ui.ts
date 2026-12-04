@@ -87,8 +87,8 @@ function cardFor(it: Item): HTMLElement {
 }
 
 function itemFrom(el: HTMLElement): Item | null {
-  const { slug, title, price, sku } = el.dataset;
-  return slug && title && price && sku ? { slug, title, price, sku } : null;
+  const { id, slug, title, price, sku } = el.dataset;
+  return id && slug && title && price && sku ? { id, slug, title, price, sku } : null;
 }
 
 /* Wishlist hearts (cards carry only the slug; details come from the nearest card or page) */
@@ -108,7 +108,7 @@ for (const btn of $$<HTMLButtonElement>("[data-add-bag]")) {
     const item = host ? itemFrom(host) : null;
     if (!item) return;
     add("bag", item);
-    if (btn.dataset.addBag === "buy") { location.href = "/checkout"; return; }
+    if (btn.dataset.addBag === "buy") { location.href = `/checkout?buy=${encodeURIComponent(item.id)}`; return; }
     toast("Added to your bag");
     const dlg = document.getElementById("bag-drawer");
     if (dlg instanceof HTMLDialogElement) dlg.showModal();

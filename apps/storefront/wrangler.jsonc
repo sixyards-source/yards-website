@@ -1,6 +1,7 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   // Staging by default. Production is a separate env deployed only by manual workflow.
+  // database_id values are placeholders: CI replaces them from repository variables (never committed).
   "name": "sy-storefront-staging",
   "main": "./src/worker.ts",
   "compatibility_date": "2026-11-15",
@@ -8,11 +9,27 @@
   "send_metrics": false,
   "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true },
   "observability": { "enabled": true },
-  "vars": { "LAUNCHED": "true", "ENVIRONMENT": "staging" },
+  "vars": { "LAUNCHED": "true", "ENVIRONMENT": "staging", "PAYNOW_ENABLED": "false" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "sy-staging", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../../packages/db/migrations" }
+  ],
+  "r2_buckets": [
+    { "binding": "PHOTOS", "bucket_name": "sy-photos-staging" },
+    { "binding": "PRIVATE_FILES", "bucket_name": "sy-private-staging" }
+  ],
+  "triggers": { "crons": ["*/5 * * * *"] },
   "env": {
     "production": {
       "name": "sy-storefront-prod",
-      "vars": { "LAUNCHED": "false", "ENVIRONMENT": "production" }
+      "vars": { "LAUNCHED": "false", "ENVIRONMENT": "production", "PAYNOW_ENABLED": "false" },
+      "d1_databases": [
+        { "binding": "DB", "database_name": "sy-prod", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../../packages/db/migrations" }
+      ],
+      "r2_buckets": [
+        { "binding": "PHOTOS", "bucket_name": "sy-photos-prod" },
+        { "binding": "PRIVATE_FILES", "bucket_name": "sy-private-prod" }
+      ],
+      "triggers": { "crons": ["*/5 * * * *"] }
     }
   }
 }

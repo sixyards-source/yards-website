@@ -5,11 +5,13 @@ import Shop from "../layouts/Shop.astro";
 import ComingSoon from "../components/ComingSoon.astro";
 import ProductCard from "../components/ProductCard.astro";
 import Photo from "../components/Photo.astro";
-import { SAREES, FILTERS } from "../data/catalogue.ts";
+import { db, facets, settings } from "../lib/data.ts";
+import { latestSarees } from "@sy/db";
 
 const launched = env.LAUNCHED === "true";
-const latest = SAREES.filter((s) => s.status === "available").slice(0, 8);
+const [latest, FILTERS, cfg] = launched ? await Promise.all([latestSarees(db(), 8), facets(), settings()]) : [[], null, null];
 const hero = latest[0];
+if (launched) Astro.response.headers.set("cache-control", "public, max-age=60");
 const q = (key: string, v: string) => `/shop?${new URLSearchParams({ [key]: v })}`;
 ---
 {!launched ? (
@@ -34,7 +36,7 @@ const q = (key: string, v: string) => `/shop?${new URLSearchParams({ [key]: v })
     <section class="container section">
       <div class="section-head"><h2>Shop by type</h2><a href="/shop">All sarees</a></div>
       <div class="tiles">
-        {FILTERS.type.slice(0, 4).map((t) => <a class="tile" href={q("type", t)}><Photo label={t} /><span>{t}</span></a>)}
+        {FILTERS?.type.slice(0, 4).map((t) => <a class="tile" href={q("type", t)}><Photo label={t} /><span>{t}</span></a>)}
       </div>
     </section>
 
@@ -45,7 +47,7 @@ const q = (key: string, v: string) => `/shop?${new URLSearchParams({ [key]: v })
 
     <section class="container section">
       <div class="section-head"><h2>Shop by occasion</h2></div>
-      <div class="chips">{FILTERS.occasion.map((o) => <a class="chip" href={q("occasion", o)}>{o}</a>)}</div>
+      <div class="chips">{FILTERS?.occasion.map((o) => <a class="chip" href={q("occasion", o)}>{o}</a>)}</div>
     </section>
 
     <section class="container section">
@@ -66,7 +68,7 @@ const q = (key: string, v: string) => `/shop?${new URLSearchParams({ [key]: v })
         <p class="muted">Placeholder: the owner's short story goes here, in her own words.</p>
         <a class="btn btn-outline" href="/about">Read more</a>
         <p class="share">
-          <a href="https://wa.me/6565564354">Questions? WhatsApp +65 6556 4354</a>
+          <a href={`https://wa.me/${cfg?.whatsapp.replace(/\D/g, "") ?? ""}`}>Questions? WhatsApp us</a>
         </p>
       </div>
     </section>

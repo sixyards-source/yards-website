@@ -3,14 +3,18 @@ import Shop from "../../layouts/Shop.astro";
 import ProductCard from "../../components/ProductCard.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import Icon from "../../components/Icon.astro";
-import { SAREES, FILTERS, FILTER_LABELS, PRICE_BANDS, type FilterKey } from "../../data/catalogue.ts";
-import { applyQuery, parseQuery, withParam, PAGE_SIZE } from "../../lib/query.ts";
+import { FILTER_LABELS, PRICE_BANDS, type FilterKey } from "../../data/catalogue.ts";
+import { parseQuery, toListQuery, withParam, PAGE_SIZE } from "../../lib/query.ts";
+import { db, facets } from "../../lib/data.ts";
+import { listSarees } from "@sy/db";
 
-const query = parseQuery(Astro.url.searchParams);
-const results = applyQuery(SAREES, query);
-const pages = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
+const FILTERS = await facets();
+const query = parseQuery(Astro.url.searchParams, FILTERS);
+let { items: shown, total } = await listSarees(db(), toListQuery(query, query.page));
+const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 const page = Math.min(query.page, pages);
-const shown = results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+if (page !== query.page) ({ items: shown, total } = await listSarees(db(), toListQuery(query, page)));
+const results = { length: total };
 const active = (Object.entries(query.filters) as [FilterKey, string[]][]).flatMap(([k, vs]) => vs.map((v) => ({ k, v })));
 const keys = Object.keys(FILTERS) as FilterKey[];
 const title = query.filters.type?.length === 1 ? `${query.filters.type[0]} sarees` : query.q ? `Search: ${query.q}` : "All sarees";
@@ -51,7 +55,7 @@ Astro.response.headers.set("cache-control", "public, max-age=60");
         {keys.map((k) => (
           <details class="filter-group" open={!!query.filters[k]}>
             <summary>{FILTER_LABELS[k]}</summary>
-            <ul class="chips">{(FILTERS[k] as readonly string[]).map((v) => (
+            <ul class="chips">{FILTERS[k].map((v) => (
               <li><a class="chip" href={withParam(Astro.url, k, v, true)} aria-current={query.filters[k]?.includes(v) ? "true" : undefined}>{query.filters[k]?.includes(v) ? "✓ " : ""}{v}</a></li>
             ))}</ul>
           </details>
@@ -83,7 +87,7 @@ Astro.response.headers.set("cache-control", "public, max-age=60");
       {keys.map((k) => (
         <details class="filter-group" open={!!query.filters[k]}>
           <summary>{FILTER_LABELS[k]}</summary>
-          <ul class="chips">{(FILTERS[k] as readonly string[]).map((v) => (
+          <ul class="chips">{FILTERS[k].map((v) => (
             <li><a class="chip" href={withParam(Astro.url, k, v, true)}>{query.filters[k]?.includes(v) ? "✓ " : ""}{v}</a></li>
           ))}</ul>
         </details>

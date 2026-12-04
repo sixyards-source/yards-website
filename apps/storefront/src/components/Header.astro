@@ -1,12 +1,13 @@
 ---
 import Icon from "./Icon.astro";
-import { FILTERS } from "../data/catalogue.ts";
+import { facets } from "../lib/data.ts";
+const FILTERS = await facets();
 const shopBy = [
   { title: "Type", key: "type", values: FILTERS.type },
   { title: "Occasion", key: "occasion", values: FILTERS.occasion },
   { title: "Fabric", key: "fabric", values: FILTERS.fabric },
   { title: "Colour", key: "bodyColour", values: FILTERS.bodyColour.slice(0, 6) },
-] as const;
+];
 const q = (key: string, v: string) => `/shop?${new URLSearchParams({ [key]: v })}`;
 ---
 <a class="skip-link" href="#main">Skip to content</a>

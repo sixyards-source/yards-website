@@ -4,13 +4,14 @@ import { price } from "../data/catalogue.ts";
 import Badge from "./Badge.astro";
 import Photo from "./Photo.astro";
 import Icon from "./Icon.astro";
+import { imgUrl } from "../lib/data.ts";
 interface Props { saree: Saree; }
 const { saree } = Astro.props;
 ---
-<article class:list={["card", { "is-sold": saree.status === "sold" }]} data-item data-slug={saree.slug} data-title={saree.title} data-price={price(saree)} data-sku={saree.sku}>
+<article class:list={["card", { "is-sold": saree.status === "sold" }]} data-item data-id={saree.id} data-slug={saree.slug} data-title={saree.title} data-price={price(saree)} data-sku={saree.sku}>
   <a class="card-link" href={`/saree/${saree.slug}`}>
     <div class="card-media">
-      <Photo label={`Photo: ${saree.sku}`} />
+      <Photo label={`Photo: ${saree.sku}`} {...(saree.cover ? { src: imgUrl(saree.cover.key), alt: saree.cover.alt, width: saree.cover.width, height: saree.cover.height } : {})} />
       {saree.status !== "available" && <Badge status={saree.status} />}
     </div>
     <h3 class="card-title">{saree.title}</h3>

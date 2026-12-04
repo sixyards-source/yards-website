@@ -7,7 +7,8 @@
     "build": "astro build",
     "preview": "wrangler dev",
     "typecheck": "astro check && tsc -p tsconfig.worker.json",
-    "e2e": "astro build && playwright test --trace off"
+    "e2e": "astro build && playwright test --trace off",
+    "db:local": "wrangler d1 migrations apply DB --local && wrangler d1 execute DB --local --file ../../packages/db/seed/dev.sql"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
@@ -24,6 +25,7 @@
     "@fontsource-variable/source-sans-3": "5.3.1",
     "@sy/shared": "*",
     "astro": "7.4.13",
-    "hono": "4.13.19"
+    "hono": "4.13.19",
+    "@sy/db": "*"
   }
 }

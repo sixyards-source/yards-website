@@ -1,6 +1,10 @@
 import { handle } from "@astrojs/cloudflare/handler";
+import type { Db } from "@sy/db";
 import { api } from "./server/api.ts";
 import { withSecurityHeaders } from "./server/security.ts";
+import { servePhoto } from "./server/media.ts";
+import { sitemap } from "./server/sitemap.ts";
+import { runScheduled } from "./server/scheduled.ts";
 
 /** Paths served while LAUNCHED=false (Coming soon mode). Everything else is 404. */
 const PRELAUNCH_ALLOWED = /^\/(?:$|health$|robots\.txt$|favicon\.ico$|favicon-\d+\.png$|og\.png$|logo\.webp$|_a\/)/;
@@ -18,9 +22,14 @@ export default {
     if (!launched && !PRELAUNCH_ALLOWED.test(url.pathname)) {
       return withSecurityHeaders(new Response("Not found", { status: 404 }));
     }
+    if (url.pathname.startsWith("/img/")) return withSecurityHeaders(await servePhoto(request, env, ctx));
+    if (url.pathname === "/sitemap.xml") return withSecurityHeaders(await sitemap(env.DB as unknown as Db, url.origin));
     if (url.pathname.startsWith("/api/")) {
       return withSecurityHeaders(await api.fetch(request, env, ctx));
     }
     return withSecurityHeaders(await handle(request, env, ctx));
+  },
+  async scheduled(_controller, env, ctx): Promise<void> {
+    ctx.waitUntil(runScheduled(env));
   },
 } satisfies ExportedHandler<Env>;

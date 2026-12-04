@@ -1,7 +1,7 @@
-/** Parse and apply shop filters from URL query params (shareable, cacheable). Unknown values are ignored. */
-import { FILTERS, PRICE_BANDS, type FilterKey, type Saree } from "../data/catalogue.ts";
+/** Parse shop filters from URL query params (shareable, cacheable). Unknown values are ignored. */
+import type { Facets, FilterKey, ListQuery, Sort } from "@sy/db";
+import { PRICE_BANDS } from "../data/catalogue.ts";
 
-export type Sort = "newest" | "price-asc" | "price-desc";
 export interface ShopQuery {
   filters: Partial<Record<FilterKey, string[]>>;
   band: string | null;
@@ -14,11 +14,10 @@ export interface ShopQuery {
 const SORTS: readonly Sort[] = ["newest", "price-asc", "price-desc"];
 export const PAGE_SIZE = 12;
 
-export function parseQuery(params: URLSearchParams): ShopQuery {
+export function parseQuery(params: URLSearchParams, facets: Facets): ShopQuery {
   const filters: ShopQuery["filters"] = {};
-  for (const key of Object.keys(FILTERS) as FilterKey[]) {
-    const allowed = FILTERS[key] as readonly string[];
-    const values = params.getAll(key).filter((v) => allowed.includes(v));
+  for (const key of Object.keys(facets) as FilterKey[]) {
+    const values = params.getAll(key).filter((v) => facets[key].includes(v));
     if (values.length) filters[key] = [...new Set(values)];
   }
   const bandParam = params.get("price");
@@ -35,31 +34,18 @@ export function parseQuery(params: URLSearchParams): ShopQuery {
   };
 }
 
-const ORDER: Record<Saree["status"], number> = { available: 0, reserved: 1, coming_soon: 2, sold: 3 };
-
-export function applyQuery(all: readonly Saree[], q: ShopQuery): Saree[] {
-  const needle = q.q.toLowerCase();
+export function toListQuery(q: ShopQuery, page: number): ListQuery {
   const band = PRICE_BANDS.find((b) => b.id === q.band);
-  const out = all.filter((s) => {
-    for (const [key, values] of Object.entries(q.filters) as [FilterKey, string[]][]) {
-      if (!values.includes(s[key])) return false;
-    }
-    if (band && (s.price < band.min || s.price > band.max)) return false;
-    if (q.available && s.status !== "available") return false;
-    if (needle) {
-      const hay = `${s.title} ${s.sku} ${s.fabric} ${s.bodyColour} ${s.type}`.toLowerCase();
-      if (!hay.includes(needle)) return false;
-    }
-    return true;
-  });
-  out.sort((a, b) => {
-    const byStatus = ORDER[a.status] - ORDER[b.status]; // sold pieces last
-    if (byStatus) return byStatus;
-    if (q.sort === "price-asc") return a.price - b.price;
-    if (q.sort === "price-desc") return b.price - a.price;
-    return b.addedAt.localeCompare(a.addedAt);
-  });
-  return out;
+  return {
+    filters: q.filters,
+    minCents: band ? band.min : null,
+    maxCents: band ? band.max : null,
+    availableOnly: q.available,
+    q: q.q,
+    sort: q.sort,
+    limit: PAGE_SIZE,
+    offset: (page - 1) * PAGE_SIZE,
+  };
 }
 
 /** Build a URL for the shop with one change applied, keeping the rest. */

@@ -1,5 +1,5 @@
-/** Device-only lists (guest bag, wishlist, recently viewed). Server copies arrive with accounts in Step 3. */
-export interface Item { slug: string; title: string; price: string; sku: string }
+/** Device-only lists (guest bag, wishlist, recently viewed). Signed-in wishlists also sync to the account. */
+export interface Item { id: string; slug: string; title: string; price: string; sku: string }
 
 const KEYS = { bag: "sy.bag", wish: "sy.wish", recent: "sy.recent" } as const;
 export type ListName = keyof typeof KEYS;
@@ -8,7 +8,8 @@ const LIMITS: Record<ListName, number> = { bag: 10, wish: 100, recent: 12 };
 function isItem(v: unknown): v is Item {
   if (typeof v !== "object" || v === null) return false;
   const o = v as Record<string, unknown>;
-  return ["slug", "title", "price", "sku"].every((k) => typeof o[k] === "string" && (o[k] as string).length < 200);
+  return typeof o.id === "string" && /^[0-9A-Z]{26}$/.test(o.id) &&
+    ["slug", "title", "price", "sku"].every((k) => typeof o[k] === "string" && (o[k] as string).length < 200);
 }
 
 export function read(list: ListName): Item[] {

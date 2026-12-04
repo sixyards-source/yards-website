@@ -5,18 +5,24 @@ import Badge from "../../components/Badge.astro";
 import Photo from "../../components/Photo.astro";
 import Icon from "../../components/Icon.astro";
 import ProductCard from "../../components/ProductCard.astro";
-import { SAREES, findSaree, price } from "../../data/catalogue.ts";
+import { price } from "../../data/catalogue.ts";
+import { db, imgUrl, settings } from "../../lib/data.ts";
+import { sareeBySlug, relatedSarees, photosFor } from "@sy/db";
+import { isReservable } from "@sy/shared";
 
-const saree = findSaree(Astro.params.slug ?? "");
+const slug = Astro.params.slug ?? "";
+const saree = /^[a-z0-9-]{1,80}$/.test(slug) ? await sareeBySlug(db(), slug) : null;
 if (!saree) return Astro.rewrite("/404");
 
-const similar = SAREES.filter((s) => s.slug !== saree.slug && (s.type === saree.type || s.occasion === saree.occasion) && s.status !== "sold").slice(0, 4);
-const reservable = saree.status === "available" && saree.location === "SG";
+const [similar, realPhotos, cfg] = await Promise.all([relatedSarees(db(), saree), photosFor(db(), saree.id), settings()]);
+const reservable = isReservable(saree.status, saree.location);
 const shown = price(saree);
 const waText = `Hi Six Yards, I'm curious about ${saree.title} (${saree.sku}).`;
-const waUrl = `https://wa.me/6565564354?${new URLSearchParams({ text: waText })}`;
-const photos = Array.from({ length: saree.photoCount }, (_, i) => i + 1);
+const waUrl = `https://wa.me/${cfg.whatsapp.replace(/\D/g, "")}?${new URLSearchParams({ text: waText })}`;
 const shots = ["Full drape", "Pallu", "Border", "Body", "Pleats", "Blouse piece", "Zari close-up"];
+const photos = realPhotos.length
+  ? realPhotos.map((p, i) => ({ n: i + 1, src: imgUrl(p.key), alt: p.alt || `${saree.title}, photo ${i + 1}`, width: p.width, height: p.height, label: p.alt }))
+  : shots.map((label, i) => ({ n: i + 1, src: undefined, alt: "", width: 800, height: 1000, label: `${label} (${i + 1} of ${shots.length})` }));
 const jsonLd = JSON.stringify({
   "@context": "https://schema.org",
   "@type": "Product",
@@ -38,13 +44,13 @@ Astro.response.headers.set("cache-control", "public, max-age=60");
 <Shop title={saree.title} description={`${saree.title}: ${saree.fabric} ${saree.type.toLowerCase()} saree, ${saree.bodyColour.toLowerCase()} with ${saree.borderColour.toLowerCase()} border. ${shown}. Free shipping in Singapore.`}>
   <script slot="head" type="application/ld+json" set:html={jsonLd} />
   <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Shop", href: "/shop" }, { label: saree.type, href: `/shop?type=${encodeURIComponent(saree.type)}` }, { label: saree.sku }]} />
-  <div class="container pdp" data-item data-viewed data-slug={saree.slug} data-title={saree.title} data-price={shown} data-sku={saree.sku}>
+  <div class="container pdp" data-item data-viewed data-id={saree.id} data-slug={saree.slug} data-title={saree.title} data-price={shown} data-sku={saree.sku}>
     <section aria-label="Photos">
       <div class="gallery-main" tabindex="0" aria-label="Photo gallery, swipe to see more">
-        {photos.map((n) => <Photo label={`${shots[n - 1] ?? "Photo"} (${n} of ${photos.length})`} eager={n === 1} />)}
+        {photos.map((p) => <Photo label={p.label} src={p.src} alt={p.alt} width={p.width} height={p.height} eager={p.n === 1} />)}
       </div>
       <div class="gallery-thumbs">
-        {photos.map((n) => <a href="#" aria-current={n === 1 ? "true" : "false"} aria-label={`Show photo ${n}`}><Photo label={String(n)} /></a>)}
+        {photos.map((p) => <a href="#" aria-current={p.n === 1 ? "true" : "false"} aria-label={`Show photo ${p.n}`}><Photo label={String(p.n)} src={p.src} width={p.width} height={p.height} /></a>)}
       </div>
     </section>
 
@@ -96,7 +102,7 @@ Astro.response.headers.set("cache-control", "public, max-age=60");
                 <tr><th scope="row">Zari</th><td>{saree.zari}</td></tr>
                 <tr><th scope="row">Blouse</th><td>{saree.blouse}</td></tr>
                 <tr><th scope="row">Length</th><td>{saree.lengthM} m</td></tr>
-                <tr><th scope="row">Weight</th><td>{saree.weightG} g</td></tr>
+                {saree.weightG && <tr><th scope="row">Weight</th><td>{saree.weightG} g</td></tr>}
                 <tr><th scope="row">Occasion</th><td>{saree.occasion}</td></tr>
               </tbody>
             </table>
@@ -109,7 +115,7 @@ Astro.response.headers.set("cache-control", "public, max-age=60");
       <div class="share" aria-label="Share">
         <a class="btn btn-ghost" href={waUrl}><Icon name="whatsapp" />WhatsApp us</a>
         <button class="btn btn-ghost" type="button" data-share><Icon name="share" />Share</button>
-        <a class="btn btn-ghost" href="https://www.instagram.com/six.yard.stories/"><Icon name="instagram" />Instagram</a>
+        <a class="btn btn-ghost" href={`https://www.instagram.com/${cfg.instagram}/`}><Icon name="instagram" />Instagram</a>
       </div>
     </section>
   </div>
@@ -127,7 +133,7 @@ Astro.response.headers.set("cache-control", "public, max-age=60");
   </section>
 
   {reservable && (
-    <div class="reserve-bar" data-item data-slug={saree.slug} data-title={saree.title} data-price={shown} data-sku={saree.sku}>
+    <div class="reserve-bar" data-item data-id={saree.id} data-slug={saree.slug} data-title={saree.title} data-price={shown} data-sku={saree.sku}>
       <span class="price">{shown}</span>
       <button class="btn" type="button" data-add-bag="buy">Buy now</button>
     </div>

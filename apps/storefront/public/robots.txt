@@ -3,3 +3,4 @@ Allow: /
 Disallow: /api/
 Disallow: /account
 Disallow: /checkout
+Sitemap: https://sixyards.store/sitemap.xml
