@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global process, URL, fetch, performance, console */
 // Read-only load check against free-tier limits. Usage: node scripts/load.mjs http://localhost:8791 [requests=500] [concurrency=10]
 // Only GETs public pages. Refuses production. Free-tier budget: 100k Worker requests/day, D1 5M row reads/day, 10 ms CPU/request.
 const [base = "http://localhost:8791", total = "500", conc = "10"] = process.argv.slice(2);
