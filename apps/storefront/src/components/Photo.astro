@@ -1,6 +1,6 @@
 ---
 /** Photo slot. Until the owner's real photos exist, shows a labelled placeholder (never stock or invented images). */
-interface Props { label: string; wide?: boolean; src?: string; alt?: string; width?: number; height?: number; eager?: boolean; }
+interface Props { label: string; wide?: boolean; src?: string | undefined; alt?: string; width?: number; height?: number; eager?: boolean; }
 const { label, wide = false, src, alt = "", width = 800, height = 1000, eager = false } = Astro.props;
 ---
 {src

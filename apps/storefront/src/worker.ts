@@ -27,7 +27,9 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       return withSecurityHeaders(await api.fetch(request, env, ctx));
     }
-    return withSecurityHeaders(await handle(request, env, ctx));
+    const res = withSecurityHeaders(await handle(request, env, ctx));
+    if (env.ENVIRONMENT !== "production") res.headers.set("x-robots-tag", "noindex, nofollow");
+    return res;
   },
   async scheduled(_controller, env, ctx): Promise<void> {
     ctx.waitUntil(runScheduled(env));

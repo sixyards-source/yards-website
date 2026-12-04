@@ -8,7 +8,8 @@
     "preview": "wrangler dev",
     "typecheck": "astro check && tsc -p tsconfig.worker.json",
     "e2e": "astro build && playwright test --trace off",
-    "db:local": "wrangler d1 migrations apply DB --local && wrangler d1 execute DB --local --file ../../packages/db/seed/dev.sql"
+    "db:local": "wrangler d1 migrations apply DB --local && wrangler d1 execute DB --local --file ../../packages/db/seed/dev.sql",
+    "db:e2e": "rm -rf .wrangler/e2e && wrangler d1 migrations apply DB --local --persist-to .wrangler/e2e && wrangler d1 execute DB --local --persist-to .wrangler/e2e --file ../../packages/db/seed/dev.sql"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
