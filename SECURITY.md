@@ -21,7 +21,7 @@ Legend: done, partial, todo. Control ids follow the master prompt §4.
 | S19 | Secrets only in Cloudflare/GitHub stores | done | none in repo; gitleaks in CI; deploy reads D1 ids from repo variables |
 | S20 | 2FA, branch protection | partial | branch protection is paid on private repos (DECISIONS 005) |
 | S21 | DNSSEC, CAA, WAF | todo | needs zone edit token (`scripts/provision.md` §3) |
-| S22 | Supply chain | done | exact pins ≥ 14 days, `ignore-scripts`, audit, osv-scanner, Semgrep, SBOM artifact |
+| S22 | Supply chain | done | exact pins ≥ 14 days, `ignore-scripts`, audit, osv-scanner, Semgrep (3 documented exclusions in ci.yml, owner-approved 10-12-2026), GitHub Actions pinned to commit IDs, SBOM artifact |
 | S23 | DAST | done | ZAP baseline in CI; full scan + independent pentest before launch |
 | S24 | PDPA | done | export, delete, consents, daily retention purge with tests (`docs/PDPA.md`) |
 | S30 | No trackers | done | e2e fails on any external request |
