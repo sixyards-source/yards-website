@@ -29,4 +29,4 @@ Live site: still Coming soon (unchanged). Everything below runs locally (Minifla
 - Docs: `docs/PDPA.md`, `docs/OWNER_GUIDE.md`, `docs/runbooks/restore-drill.md`, `scripts/provision.md`, `scripts/load.mjs` (local: 200 req, p95 89 ms, 0 errors)
 
 ## Before launch (STOP points)
-Owner theme pick; real photos/captions; D1 business registration, D2 PayNow account; secrets + token + provisioning; S$1 real PayNow test; retention purge job; restore drill on staging; independent pentest; then `LAUNCHED=true`.
+Owner theme pick; real photos/captions; D1 business registration, D2 PayNow account; secrets + token + provisioning; S$1 real PayNow test; restore drill on staging; independent pentest; then `LAUNCHED=true`.

@@ -14,6 +14,16 @@ export async function runScheduled(env: Env): Promise<void> {
   const n = await expireOverdue(db, new Date());
   if (n) console.log(JSON.stringify({ job: "expire", orders: n }));
 
+  // Retention purge (PDPA): once a day, shortly after 03:00 Singapore time (19:00 UTC).
+  const now = new Date();
+  if (now.getUTCHours() === 19 && now.getUTCMinutes() < 5) {
+    const { purgeExpired } = await import("@sy/db");
+    const r = await purgeExpired(db, now);
+    const bucket = (env as unknown as { PRIVATE_FILES?: { delete(keys: string[]): Promise<void> } }).PRIVATE_FILES;
+    if (bucket && r.photoKeys.length) await bucket.delete(r.photoKeys);
+    console.log(JSON.stringify({ job: "retention", orders: r.orders, enquiries: r.enquiries, accounts: r.accounts, photos: r.photoKeys.length }));
+  }
+
   // Owner alerts: Cloudflare Email Routing to verified owner addresses only (free). Ids only, never customer details.
   const e = env as unknown as { ALERTS?: AlertBinding; ALERT_TO?: string; ALERT_FROM?: string; ADMIN_URL?: string };
   if (!e.ALERTS || !e.ALERT_TO || !e.ALERT_FROM) return;

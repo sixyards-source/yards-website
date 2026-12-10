@@ -9,3 +9,4 @@ export * from "./http.ts";
 export * from "./qr.ts";
 export * from "./auth.ts";
 export * from "./webp.ts";
+export * from "./oidc.ts";

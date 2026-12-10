@@ -23,7 +23,7 @@ Legend: done, partial, todo. Control ids follow the master prompt §4.
 | S21 | DNSSEC, CAA, WAF | todo | needs zone edit token (`scripts/provision.md` §3) |
 | S22 | Supply chain | done | exact pins ≥ 14 days, `ignore-scripts`, audit, osv-scanner, Semgrep, SBOM artifact |
 | S23 | DAST | done | ZAP baseline in CI; full scan + independent pentest before launch |
-| S24 | PDPA | partial | export/delete/consents done; retention purge job todo (`docs/PDPA.md`) |
+| S24 | PDPA | done | export, delete, consents, daily retention purge with tests (`docs/PDPA.md`) |
 | S30 | No trackers | done | e2e fails on any external request |
 | S31 | Prelaunch gate | done | `LAUNCHED=false` serves only Coming soon; e2e covers it |
 | S32 | Accessibility | done | axe (WCAG 2.2 AA) on every page at 390/1280 px |

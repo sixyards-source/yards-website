@@ -10,7 +10,7 @@
 | Enquiries: name, phone, message | `enquiries` | Reply to the question | 1 year (owner to confirm) |
 | Return photos | private R2 `r/…` | Assess a return | Until the return closes + 90 days |
 | Hashed IP buckets | `rate_limits` | Abuse protection | Expire within the hour |
-**Retention is not yet enforced automatically**: a cron purge job (anonymise old orders, delete inactive accounts, enquiries, closed-return photos) is a pre-launch todo. Periods above are defaults for the owner to confirm.
+Retention is enforced by a daily cron purge (`packages/db/src/retention.ts`, 03:00 SGT): finished orders older than the order period are anonymised (invoices, payments and the audit log stay), accounts inactive past the limit are deleted unless they have open orders, answered enquiries older than 1 year are deleted, and return photos are deleted 90 days after the decision. Periods are the owner-editable settings (defaults above).
 
 No card data (PayNow only). No analytics, ad trackers or third-party scripts. Logs carry ids only, never names, phones or addresses.
 

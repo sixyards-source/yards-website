@@ -7,7 +7,7 @@ import {
   generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse,
   type RegistrationResponseJSON, type AuthenticationResponseJSON,
 } from "@simplewebauthn/server";
-import { readCookie } from "@sy/shared";
+import { readCookie, checkIdClaims, type IdClaims } from "@sy/shared";
 import {
   createCustomer, createSession, endSession, endAllSessions, putChallenge, takeChallenge, addPasskey, getPasskey, bumpPasskey,
   customerByGoogle, linkGoogle, recordConsent, removePasskey, type Db,
@@ -111,7 +111,6 @@ auth.post("/passkey/remove", async (c) => {
 // ───────── Google (OIDC) ─────────
 const GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
-const GOOGLE_ISS = ["https://accounts.google.com", "accounts.google.com"];
 
 async function s256(verifier: string): Promise<string> {
   return b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
@@ -133,13 +132,6 @@ auth.get("/google/start", async (c) => {
   });
   return c.redirect(`${GOOGLE_AUTH}?${params}`, 302);
 });
-
-export interface IdClaims { iss: string; aud: string; sub: string; exp: number; nonce?: string; email?: string; email_verified?: boolean }
-
-/** Validates the ID token received directly from Google's token endpoint over TLS (OIDC Core 3.1.3.7). */
-export function checkIdClaims(claims: IdClaims, clientId: string, nonce: string, now = Date.now()): boolean {
-  return GOOGLE_ISS.includes(claims.iss) && claims.aud === clientId && claims.exp * 1000 > now && claims.nonce === nonce && typeof claims.sub === "string" && claims.sub.length > 0;
-}
 
 auth.get("/google/callback", async (c) => {
   const env = c.env as CloudflareEnv & { GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string };
