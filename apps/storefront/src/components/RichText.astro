@@ -1,0 +1,6 @@
+---
+import { parseBlocks } from "../lib/richtext.ts";
+interface Props { body: string }
+const blocks = parseBlocks(Astro.props.body);
+---
+{blocks.map((b) => "h" in b ? <h2>{b.h}</h2> : "li" in b ? <ul>{b.li.map((x) => <li>{x}</li>)}</ul> : <p>{b.p}</p>)}

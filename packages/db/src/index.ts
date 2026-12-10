@@ -9,3 +9,4 @@ export * from "./customers.ts";
 export * from "./engagement.ts";
 export * from "./staff.ts";
 export * from "./retention.ts";
+export * from "./posts.ts";

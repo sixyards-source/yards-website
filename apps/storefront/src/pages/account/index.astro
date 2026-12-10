@@ -28,6 +28,7 @@ const keys = me ? await passkeysFor(db(), me.id) : [];
         <p>No passwords. Use a passkey (your phone's fingerprint or face unlock) or your Google account.</p>
         <p><button class="btn btn-block" type="button" data-passkey="login"><Icon name="lock" />Sign in with a passkey</button></p>
         <p><button class="btn btn-outline btn-block" type="button" data-passkey="register">Create an account with a passkey</button></p>
+        <p class="small"><a href="/account/recover">Lost your passkey?</a></p>
         <p><a class="btn btn-outline btn-block" href="/api/auth/google/start">Continue with Google</a></p>
         <label class="check"><input type="checkbox" data-newsletter /><span>Send me news about new arrivals (optional).</span></label>
         <p class="small muted">By continuing you agree to our <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a>. We never sell your data. You do not need an account to buy.</p>

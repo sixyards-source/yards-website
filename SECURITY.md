@@ -16,7 +16,7 @@ Legend: done, partial, todo. Control ids follow the master prompt §4.
 | S14 | Money in integer cents, server pricing | done | prices read from D1 at order time; DB CHECK on totals |
 | S15 | Append-only tables | done | triggers on audit, order/stock events, payments; hash-chained audit |
 | S16 | Leak test | done | DB column test + e2e crawler for cost/floor/PII markers |
-| S17 | Sessions | done | `__Host-` cookies on HTTPS, HttpOnly, SameSite=Lax, token stored only as SHA-256; single-use auth challenges |
+| S17 | Sessions | done | `__Host-` cookies on HTTPS, HttpOnly, SameSite=Lax, token stored only as SHA-256; single-use auth challenges; recovery codes single-use, hashed, 15 min, rate limited, sign out all old sessions |
 | S18 | Uploads | done | browser re-encode to WebP; server checks RIFF/WEBP, size, dimensions, rejects EXIF/XMP; private bucket for returns |
 | S19 | Secrets only in Cloudflare/GitHub stores | done | none in repo; gitleaks in CI; deploy reads D1 ids from repo variables |
 | S20 | 2FA, branch protection | partial | branch protection is paid on private repos (DECISIONS 005) |

@@ -143,3 +143,21 @@ test("product page shows the trust strip; contact hides an empty showroom block"
   await page.goto("/contact");
   await expect(page.getByRole("heading", { name: "Visit us" })).toHaveCount(0);
 });
+
+test("stories: list, read, and unknown slug is 404", async ({ page }) => {
+  await page.goto("/stories");
+  await page.getByRole("link", { name: "Sample story" }).click();
+  await expect(page.getByRole("heading", { name: "A heading" })).toBeVisible();
+  await expect(page.getByText("Second point")).toBeVisible();
+  expect((await page.request.get("/stories/does-not-exist")).status()).toBe(404);
+  const map = await (await page.request.get("/sitemap.xml")).text();
+  expect(map).toContain("/stories/demo-story");
+});
+
+test("recovery: a wrong code is refused and signs nobody in", async ({ page }) => {
+  await page.goto("/account/recover");
+  await page.getByLabel("One-time code").fill("AAAA-AAAA-AAAA");
+  await page.getByRole("button", { name: "Recover" }).click();
+  await expect(page.getByText("That code did not work.")).toBeVisible();
+  expect((await page.context().cookies()).some((c) => c.name.endsWith("sy_s"))).toBe(false);
+});

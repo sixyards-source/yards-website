@@ -1,0 +1,20 @@
+---
+import Shop from "../../layouts/Shop.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import { db } from "../../lib/data.ts";
+import { dmy } from "../../lib/format.ts";
+import { publishedPosts } from "@sy/db";
+const posts = await publishedPosts(db(), 50);
+Astro.response.headers.set("cache-control", "public, max-age=60");
+---
+<Shop title="Stories" description="Stories about the weaves, makers and care behind our sarees.">
+  <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Stories" }]} />
+  <div class="container prose">
+    <h1>Stories</h1>
+    {posts.length === 0 ? <p class="muted">Stories are coming soon.</p> : (
+      <ul class="plain">{posts.map((p) => (
+        <li class="panel"><h2><a href={`/stories/${p.slug}`}>{p.title}</a></h2><p class="small muted">{dmy(p.publishedAt)}</p>{p.summary && <p>{p.summary}</p>}</li>
+      ))}</ul>
+    )}
+  </div>
+</Shop>

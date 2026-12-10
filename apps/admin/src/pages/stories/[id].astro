@@ -1,0 +1,37 @@
+---
+import Admin from "../../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { adminPost, savePost, deletePost } from "@sy/db";
+import { z } from "@sy/shared";
+import { guard, form } from "../../lib/guard.ts";
+const g = guard(Astro, "content.write"); if (g) return g;
+const idParam = Astro.params.id ?? "";
+const isNew = idParam === "new";
+if (!isNew && !/^[0-9A-Z]{26}$/.test(idParam)) return new Response("Not found", { status: 404 });
+const post = isNew ? null : await adminPost(env.DB, idParam);
+if (!isNew && !post) return new Response("Not found", { status: 404 });
+let error: string | null = null;
+let draft = { title: post?.title ?? "", summary: post?.summary ?? "", body: post?.body ?? "", status: post?.status ?? "draft" };
+if (Astro.request.method === "POST") {
+  const f = await form(Astro.request);
+  const actor = `staff:${Astro.locals.staff.id}`;
+  if (f.intent === "delete" && post) { await deletePost(env.DB, actor, post.id); return Astro.redirect("/stories?ok=removed", 303); }
+  const p = z.object({
+    title: z.string().trim().min(1).max(140), summary: z.string().trim().max(300), body: z.string().trim().min(1).max(20000),
+    status: z.enum(["draft", "published"]),
+  }).strict().safeParse({ title: f.title, summary: f.summary ?? "", body: f.body, status: f.status === "published" ? "published" : "draft" });
+  draft = { title: f.title ?? "", summary: f.summary ?? "", body: f.body ?? "", status: f.status === "published" ? "published" : "draft" };
+  if (!p.success) error = "Add a title (up to 140 characters) and some text.";
+  else { await savePost(env.DB, actor, post?.id ?? null, p.data); return Astro.redirect("/stories?ok=saved", 303); }
+}
+---
+<Admin title={isNew ? "New story" : "Edit story"} error={error}>
+  <form method="post" class="card">
+    <label for="title">Title</label><input id="title" name="title" value={draft.title} maxlength="140" required />
+    <label for="summary">Short summary <span class="hint">Shown in the list and in search results.</span></label><input id="summary" name="summary" value={draft.summary} maxlength="300" />
+    <label for="body">Story <span class="hint">Plain text. ## Heading, - bullet, blank line between paragraphs.</span></label><textarea id="body" name="body" rows="16" maxlength="20000" required>{draft.body}</textarea>
+    <label for="status">Status</label>
+    <select id="status" name="status"><option value="draft" selected={draft.status === "draft"}>Draft (hidden)</option><option value="published" selected={draft.status === "published"}>Published</option></select>
+    <div class="actions"><button class="btn" type="submit">Save</button>{post && <button class="btn danger" type="submit" name="intent" value="delete" data-confirm="Delete this story?">Delete</button>}</div>
+  </form>
+</Admin>

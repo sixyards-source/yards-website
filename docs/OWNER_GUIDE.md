@@ -22,6 +22,12 @@ Sign in at `admin.sixyards.store` with your Access email. Owner-only screens (co
 - Returns: approve/decline, mark received, then **Refund** (full or partial). Credit notes number themselves.
 - Reviews: publish or hide. Only verified buyers can write one.
 
+## Stories
+- **Stories**: write short articles (weaves, makers, care). Plain text: `## Heading`, `- bullet`, blank line between paragraphs. Save as Draft, then set Published. The Stories link appears on the site once one is published.
+
+## Customer lost their passkey
+- **Customers > Recovery code** (asks for your authenticator code). Check it is really them (WhatsApp from the number on their account), read the code out. It works once, for 15 minutes, at `/account/recover`; they then add a new passkey.
+
 ## Content and settings
 - Banner, Instagram picks, and policy pages (Privacy, Terms, Shipping and returns): each publish creates a new version.
 - Settings: hold time, shipping fee, self-collection, returns window, retention.

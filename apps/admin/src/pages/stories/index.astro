@@ -1,0 +1,17 @@
+---
+import Admin from "../../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { adminPosts } from "@sy/db";
+import { guard, dmy } from "../../lib/guard.ts";
+const g = guard(Astro, "content.write"); if (g) return g;
+const posts = await adminPosts(env.DB);
+---
+<Admin title="Stories">
+  <p class="muted">Short articles for the Stories page: weaves, makers, care. Plain text; start a line with ## for a heading and - for bullets.</p>
+  <p class="actions"><a class="btn" href="/stories/new">New story</a></p>
+  <table>
+    <thead><tr><th>Title</th><th>Status</th><th>Updated</th></tr></thead>
+    <tbody>{posts.map((p) => <tr><td><a href={`/stories/${p.id}`}>{p.title}</a></td><td>{p.status}</td><td>{dmy(p.updatedAt)}</td></tr>)}</tbody>
+  </table>
+  {posts.length === 0 && <p class="muted">No stories yet.</p>}
+</Admin>

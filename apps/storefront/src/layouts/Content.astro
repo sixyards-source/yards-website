@@ -4,20 +4,12 @@ import Breadcrumbs from "../components/Breadcrumbs.astro";
 import { currentPolicy, type PolicySlug } from "@sy/db";
 import { db } from "../lib/data.ts";
 import { dmy } from "../lib/format.ts";
+import RichText from "../components/RichText.astro";
 interface Props { title: string; description: string; draft?: boolean; policy?: PolicySlug }
 const { title, description, draft = true, policy } = Astro.props;
 
 /** Published policy text (admin > Content) replaces the built-in draft. Plain text: "## " headings, "- " bullets, blank lines between paragraphs. */
 const published = policy ? await currentPolicy(db(), policy) : null;
-type Block = { h: string } | { p: string } | { li: string[] };
-const blocks: Block[] = [];
-for (const chunk of (published?.body ?? "").split(/\n\s*\n/)) {
-  const lines = chunk.split("\n").map((l) => l.trim()).filter(Boolean);
-  if (!lines.length) continue;
-  if (lines.every((l) => l.startsWith("- "))) blocks.push({ li: lines.map((l) => l.slice(2)) });
-  else if (lines[0]?.startsWith("## ")) { blocks.push({ h: lines[0].slice(3) }); if (lines.length > 1) blocks.push({ p: lines.slice(1).join(" ") }); }
-  else blocks.push({ p: lines.join(" ") });
-}
 ---
 <Shop title={title} description={description}>
   <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: title }]} />
@@ -26,7 +18,7 @@ for (const chunk of (published?.body ?? "").split(/\n\s*\n/)) {
     {published ? (
       <>
         <p class="small muted">Version {published.version}, published {dmy(published.publishedAt)}</p>
-        {blocks.map((b) => "h" in b ? <h2>{b.h}</h2> : "li" in b ? <ul>{b.li.map((x) => <li>{x}</li>)}</ul> : <p>{b.p}</p>)}
+        <RichText body={published.body} />
       </>
     ) : (
       <>

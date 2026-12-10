@@ -1,0 +1,36 @@
+---
+import Shop from "../../layouts/Shop.astro";
+import { db } from "../../lib/data.ts";
+import { redeemRecoveryCode, createSession, endAllSessions, rateLimit } from "@sy/db";
+import { clientKey, sessionSetCookie } from "../../server/session.ts";
+
+let error: string | null = null;
+if (Astro.request.method === "POST") {
+  const fd = await Astro.request.formData();
+  const code = String(fd.get("code") ?? "").slice(0, 20);
+  if (!(await rateLimit(db(), `recover:${await clientKey(Astro.request)}`, 5, 900))) error = "Too many tries. Please wait a few minutes.";
+  else {
+    const id = await redeemRecoveryCode(db(), code);
+    if (!id) error = "That code did not work. It may have expired. Ask us on WhatsApp for a new one.";
+    else {
+      // Lost device: end every old session, then sign in here so a new passkey can be added.
+      await endAllSessions(db(), id);
+      const s = await createSession(db(), id);
+      return new Response(null, { status: 303, headers: { location: "/account?ok=recovered", "set-cookie": sessionSetCookie(Astro.request, s.token), "cache-control": "no-store" } });
+    }
+  }
+}
+Astro.response.headers.set("cache-control", "private, no-store");
+---
+<Shop title="Recover your account" description="Recover access to your Six Yards account." noindex>
+  <div class="container section">
+    <h1>Recover your account</h1>
+    <p>Lost your phone or passkey? WhatsApp us from the number on your account and we will send you a one-time code. It works for 15 minutes.</p>
+    {error && <p class="notice notice-error" role="alert">{error}</p>}
+    <form class="panel" method="post">
+      <div class="field"><label for="code">One-time code</label><input id="code" name="code" required maxlength="20" autocomplete="one-time-code" autocapitalize="characters" placeholder="ABCD-EFGH-JKMN" /></div>
+      <button class="btn" type="submit">Recover</button>
+    </form>
+    <p class="small muted">After signing in, add a new passkey from your account page.</p>
+  </div>
+</Shop>

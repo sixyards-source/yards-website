@@ -225,3 +225,35 @@ export async function mergeCustomers(db: Db, actor: string, keep: string, drop: 
   ]);
   await audit(db, { actor, action: "customer.merge", target: keep, details: { merged: drop } });
 }
+
+// ───────── Admin-assisted recovery (customer lost their passkey and has no Google link) ─────────
+const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+export const RECOVERY_MINUTES = 15;
+const normaliseCode = (c: string): string => c.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/** Issues a one-time code. Only its hash is stored; the plain code is returned once, to be read out over WhatsApp. */
+export async function issueRecoveryCode(db: Db, staffId: string, customerId: string, now = new Date()): Promise<{ code: string; expiresAt: string }> {
+  const c = await getCustomer(db, customerId);
+  if (!c) throw new Error("not_found");
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  const raw = [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
+  const expiresAt = addMinutes(now, RECOVERY_MINUTES).toISOString();
+  await db.batch([
+    db.prepare("DELETE FROM recovery_codes WHERE customer_id = ? OR expires_at < ?").bind(customerId, now.toISOString()),
+    db.prepare("INSERT INTO recovery_codes (code_hash, customer_id, issued_by, expires_at) VALUES (?, ?, ?, ?)").bind(await sha256Hex(raw), customerId, staffId, expiresAt),
+  ]);
+  await audit(db, { actor: `staff:${staffId}`, action: "customer.recovery_code", target: customerId });
+  return { code: `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8)}`, expiresAt };
+}
+
+/** Single use: returns the customer id and burns the code, or null. */
+export async function redeemRecoveryCode(db: Db, code: string, now = new Date()): Promise<string | null> {
+  const norm = normaliseCode(code);
+  if (norm.length !== 12) return null;
+  const r = await db.prepare("UPDATE recovery_codes SET used_at = ?2 WHERE code_hash = ?1 AND used_at IS NULL AND expires_at > ?2 RETURNING customer_id")
+    .bind(await sha256Hex(norm), now.toISOString()).first<{ customer_id: string }>();
+  if (!r) return null;
+  await audit(db, { actor: `customer:${r.customer_id}`, action: "customer.recovery_used", target: r.customer_id });
+  return r.customer_id;
+}

@@ -1,17 +1,19 @@
 ---
 import Admin from "../../layouts/Admin.astro";
 import { env } from "cloudflare:workers";
-import { adminCustomers, setCustomerTags, mergeCustomers } from "@sy/db";
+import { adminCustomers, setCustomerTags, mergeCustomers, issueRecoveryCode } from "@sy/db";
 import { formatSGD, cents } from "@sy/shared";
 import { guard, allowed, form, errText, dmy, mask } from "../../lib/guard.ts";
 const g = guard(Astro, "customers.read"); if (g) return g;
 let error: string | null = null;
+let issued: { id: string; code: string } | null = null;
 if (Astro.request.method === "POST") {
   const r = guard(Astro, "customers.write"); if (r) return r;
   const f = await form(Astro.request);
   try {
     if (f.intent === "tags") { await setCustomerTags(env.DB, Astro.locals.staff.id, f.id ?? "", (f.tags ?? "").replace(/[^\p{L}\p{N}, -]/gu, "")); return Astro.redirect("/customers?ok=saved", 303); }
     if (f.intent === "merge") { await mergeCustomers(env.DB, Astro.locals.staff.id, f.keep ?? "", f.drop ?? ""); return Astro.redirect("/customers?ok=merged", 303); }
+    if (f.intent === "recover") { const r2 = await issueRecoveryCode(env.DB, Astro.locals.staff.id, f.id ?? ""); issued = { id: f.id ?? "", code: r2.code }; }
   } catch (e) { error = errText(e); }
 }
 const q = (Astro.url.searchParams.get("q") ?? "").slice(0, 60);
@@ -20,14 +22,16 @@ const rows = await adminCustomers(env.DB, pii ? q : "");
 const canWrite = allowed(Astro, "customers.write");
 ---
 <Admin title="Customers" error={error}>
+  {issued && <div class="card" role="status"><h2>Recovery code</h2><p class="mono"><strong>{issued.code}</strong></p><p class="small">Shown once. Read it to the customer on WhatsApp, from the number on their account. Works for 15 minutes, one time. They enter it at /account/recover.</p></div>}
   <p class="muted small">Customers with an online account. Manual-order buyers appear on their orders only.</p>
   {pii && <form method="get" class="actions"><label class="visually-hidden" for="q">Search</label><input id="q" name="q" value={q} class="narrow" placeholder="Name, phone or email" /><button class="btn outline" type="submit">Search</button></form>}
-  <div class="table-wrap"><table><thead><tr><th>Customer</th><th>Contact</th><th>Orders</th><th>Lifetime</th><th>Since</th><th>Tags</th></tr></thead>
+  <div class="table-wrap"><table><thead><tr><th>Customer</th><th>Contact</th><th>Orders</th><th>Lifetime</th><th>Since</th><th>Tags</th><th>Recovery</th></tr></thead>
     <tbody>{rows.map((c) => (
       <tr><td>{pii ? c.name || "(no name)" : mask(c.name)}<br /><span class="small mono muted">{c.id}</span></td>
         <td class="small">{pii ? <>{c.phone}<br />{c.email}</> : mask(c.phone)}</td><td>{c.orders}</td><td>{formatSGD(cents(c.lifetimeCents))}</td><td class="small">{dmy(c.createdAt).slice(0, 10)}</td>
         <td>{canWrite ? <form method="post" class="actions"><input type="hidden" name="intent" value="tags" /><input type="hidden" name="id" value={c.id} />
-          <label class="visually-hidden" for={`t-${c.id}`}>Tags</label><input id={`t-${c.id}`} name="tags" value={c.tags} maxlength="200" class="narrow" /><button class="btn outline" type="submit">Save</button></form> : c.tags}</td></tr>
+          <label class="visually-hidden" for={`t-${c.id}`}>Tags</label><input id={`t-${c.id}`} name="tags" value={c.tags} maxlength="200" class="narrow" /><button class="btn outline" type="submit">Save</button></form> : c.tags}</td>
+        <td>{canWrite && <form method="post"><input type="hidden" name="intent" value="recover" /><input type="hidden" name="id" value={c.id} /><button class="btn outline" type="submit" data-confirm="Issue a one-time recovery code? Only do this after checking the customer is who they say they are.">Recovery code</button></form>}</td></tr>
     ))}</tbody></table></div>
   {canWrite && (
     <form method="post" class="card"><h2>Merge duplicates</h2><p class="small muted">Moves orders, wishlist, addresses and passkeys from the second account to the first, then anonymises the second.</p>

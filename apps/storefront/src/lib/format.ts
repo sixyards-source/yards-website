@@ -31,6 +31,7 @@ export const MESSAGES: Record<string, string> = {
   not_found: "We could not find that order. Check the order number and phone number.", return_sent: "Return request sent. We will reply on WhatsApp.",
   review_sent: "Thank you. Your review will appear after a quick check.",
   subscribed: "Thank you. You are on the list.",
+  recovered: "You are signed in. Add a new passkey below so you can sign in next time.",
   return_failed: "Your return request was not sent. Check the reason and photos, or message us on WhatsApp.",
 };
 export const message = (url: URL): { ok: string | null; error: string | null } => ({

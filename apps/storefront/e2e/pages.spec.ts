@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 const PAGES = [
   "/", "/shop", "/shop?type=Banarasi&sort=price-asc", "/saree/demo-1", "/saree/demo-5", "/bag", "/checkout",
-  "/track", "/account", "/account/wishlist", "/account/orders", "/about", "/how-to-order",
+  "/track", "/stories", "/account/recover", "/account", "/account/wishlist", "/account/orders", "/about", "/how-to-order",
   "/shipping-returns", "/care", "/faq", "/privacy", "/terms", "/contact", "/design",
 ];
 

@@ -122,6 +122,13 @@ INSERT OR IGNORE INTO sarees (id, sku, slug, title, story, type, fabric, weave, 
   'Self', 'Buta', 'Everyday', 'No zari', 'No blouse',
   630, 700, 13900, 'coming_soon', 'IN', '2026-11-05T08:00:00.000Z');
 INSERT OR IGNORE INTO saree_private (saree_id, cost_cents, supplier) SELECT id, price_cents / 2, 'Demo supplier' FROM sarees WHERE sku LIKE 'SY-DEMO-%';
+INSERT OR IGNORE INTO posts (id, slug, title, summary, body, status, published_at) VALUES
+  ('DEMOPOST0000000000000000A1', 'demo-story', 'Sample story', 'Placeholder story for local testing.', '## A heading
+
+Placeholder text. The owner writes real stories in admin.
+
+- First point
+- Second point', 'published', '2026-11-20T08:00:00.000Z');
 INSERT OR IGNORE INTO staff (id, email, role) VALUES
   ('DEVOWNER00000000000000000A', 'owner@example.test', 'owner'),
   ('DEVSTAFF00000000000000000B', 'staff@example.test', 'staff'),

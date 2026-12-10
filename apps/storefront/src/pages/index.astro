@@ -8,12 +8,13 @@ import { message } from "../lib/format.ts";
 import ProductCard from "../components/ProductCard.astro";
 import Photo from "../components/Photo.astro";
 import { db, facets, settings } from "../lib/data.ts";
-import { latestSarees, getBlock, type Banner, type InstagramBlock } from "@sy/db";
+import { latestSarees, publishedPosts, getBlock, type Banner, type InstagramBlock } from "@sy/db";
 
 const launched = env.LAUNCHED === "true";
 const [latest, FILTERS, cfg] = launched ? await Promise.all([latestSarees(db(), 8), facets(), settings()]) : [[], null, null];
 const hero = latest[0];
 const subscribed = message(Astro.url).ok;
+const stories = launched ? await publishedPosts(db(), 3) : [];
 const [banner, insta] = launched ? await Promise.all([getBlock<Banner>(db(), "banner"), getBlock<InstagramBlock>(db(), "instagram")]) : [null, null];
 const posts = (insta?.posts ?? []).filter((p) => /^https:\/\/www\.instagram\.com\/(p|reel)\/[A-Za-z0-9_-]+\/?$/.test(p.url)).slice(0, 6);
 const safeLink = (l: string) => (/^\/[a-z0-9/?=&-]*$/i.test(l) ? l : null);
@@ -73,6 +74,13 @@ const q = (key: string, v: string) => `/shop?${new URLSearchParams({ [key]: v })
       <section class="container section" aria-labelledby="ig-h">
         <div class="section-head"><h2 id="ig-h">From our Instagram</h2><a href={`https://www.instagram.com/${cfg?.instagram ?? ""}/`}>Follow us</a></div>
         <ul class="plain chips">{posts.map((p) => <li><a class="chip" href={p.url} rel="noopener noreferrer">{p.caption || "View post"}</a>{p.sareeSlug && <> · <a href={`/saree/${p.sareeSlug}`}>See the saree</a></>}</li>)}</ul>
+      </section>
+    )}
+
+    {stories.length > 0 && (
+      <section class="container section" aria-labelledby="stories-h">
+        <div class="section-head"><h2 id="stories-h">Stories</h2><a href="/stories">All stories</a></div>
+        <ul class="plain">{stories.map((p) => <li><a href={`/stories/${p.slug}`}>{p.title}</a>{p.summary && <span class="muted"> — {p.summary}</span>}</li>)}</ul>
       </section>
     )}
 

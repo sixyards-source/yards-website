@@ -22,3 +22,5 @@
 | 018 | 04-12-2026 | Deploys skip cleanly until secrets exist; D1 ids come from repo variables, not git | No IDs in the repo |
 | 019 | 10-12-2026 | Newsletter signup on the home page stores email + interests + consent version; nothing is sent until a free email sender exists. Removal on request in admin; list and CSV visible to owner and staff only | Study of chitralooms.com; PDPA (consent proof, minimal data) |
 | 020 | 10-12-2026 | Trust strip on product pages states only facts we can back (one of a kind, PayNow, shipping setting, WhatsApp help); no "certified" or "handloom" claims | Competitor page made an authenticity claim its own About page did not support |
+| 021 | 10-12-2026 | Stories (blog) are plain text written in admin (## headings, - bullets), rendered by Astro; Stories link shows only once a post is published | No rich-text editor or HTML storage (S8); owner supplies content later |
+| 022 | 10-12-2026 | Account recovery without email: staff issues a one-time code (12 chars, hashed, 15 min, step-up + audited) read out over WhatsApp; redeeming signs out all old sessions | No customer email at launch (DECISIONS 004) |

@@ -32,5 +32,10 @@ Live site: still Coming soon (unchanged). Everything below runs locally (Minifla
 - Newsletter signup (stored with consent) + admin list/CSV, quick Add to bag on cards, second photo on hover, more sort options (name A–Z/Z–A, oldest), result count, product trust strip, optional showroom address/hours (Settings)
 - Not copied: video shopping, international shipping, gift cards, blog and weave sub-menus (need owner content/decisions)
 
+## Last buildable items: done
+- Stories (blog): admin editor, public list and pages, sitemap, home teaser; demo story in dev seed only
+- Admin-assisted account recovery (one-time code, audited)
+- Left for the owner: weave sub-menus (needs your categories), video, gift cards, international shipping
+
 ## Before launch (STOP points)
 Owner theme pick; real photos/captions; D1 business registration, D2 PayNow account; secrets + token + provisioning; S$1 real PayNow test; restore drill on staging; independent pentest; then `LAUNCHED=true`.

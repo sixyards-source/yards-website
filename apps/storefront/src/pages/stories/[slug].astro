@@ -1,0 +1,21 @@
+---
+import Shop from "../../layouts/Shop.astro";
+import Breadcrumbs from "../../components/Breadcrumbs.astro";
+import RichText from "../../components/RichText.astro";
+import { db } from "../../lib/data.ts";
+import { dmy } from "../../lib/format.ts";
+import { postBySlug } from "@sy/db";
+const slug = Astro.params.slug ?? "";
+const post = /^[a-z0-9-]{3,80}$/.test(slug) ? await postBySlug(db(), slug) : null;
+if (!post) return Astro.rewrite("/404");
+Astro.response.headers.set("cache-control", "public, max-age=60");
+---
+<Shop title={post.title} description={post.summary || post.title}>
+  <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Stories", href: "/stories" }, { label: post.title }]} />
+  <article class="container prose">
+    <h1>{post.title}</h1>
+    <p class="small muted">{dmy(post.publishedAt)}</p>
+    <RichText body={post.body} />
+    <p><a class="btn btn-outline" href="/shop?sort=newest">See new arrivals</a></p>
+  </article>
+</Shop>
