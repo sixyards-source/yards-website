@@ -14,10 +14,18 @@ for app in storefront admin; do
   sed -i "s/\"database_name\": \"$name\", \"database_id\": \"00000000-0000-0000-0000-000000000000\"/\"database_name\": \"$name\", \"database_id\": \"$D1_ID\"/" "apps/$app/wrangler.jsonc"
   grep -q "\"database_name\": \"$name\", \"database_id\": \"$D1_ID\"" "apps/$app/wrangler.jsonc" || { echo "D1 id was not injected into apps/$app/wrangler.jsonc"; exit 1; }
 done
+if [[ -n "${ALERT_TO:-}" ]]; then
+  [[ "$ALERT_TO" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || { echo "ALERT_TO is not an email address"; exit 1; }
+  sed -i 's/"send_email": \[\]/"send_email": [{ "name": "ALERTS" }]/' apps/storefront/wrangler.jsonc
+  grep -q '"name": "ALERTS"' apps/storefront/wrangler.jsonc || { echo "send_email binding was not injected"; exit 1; }
+fi
 ( cd apps/storefront && npx wrangler d1 migrations apply DB --remote $envflag )
 for app in storefront admin; do
   CLOUDFLARE_ENV=$([[ "$target" == production ]] && echo production || echo "") npm run build -w "@sy/$app"
-  ( cd "apps/$app" && npx wrangler deploy )
+  extra=()
+  if [[ "$app" == storefront && -n "${ALERT_TO:-}" ]]; then extra+=(--var "ALERT_TO:$ALERT_TO"); fi
+  if [[ "$app" == admin && -n "${ACCESS_TEAM_DOMAIN:-}" && -n "${ACCESS_AUD:-}" ]]; then extra+=(--var "ACCESS_TEAM_DOMAIN:$ACCESS_TEAM_DOMAIN" --var "ACCESS_AUD:$ACCESS_AUD"); fi
+  ( cd "apps/$app" && npx wrangler deploy "${extra[@]}" )
 done
 
 # Smoke test: the deployed storefront must answer /health. Set SMOKE_URL (e.g. https://staging.sixyards.store) in CI once DNS exists.

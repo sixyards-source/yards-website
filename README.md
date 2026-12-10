@@ -2,7 +2,7 @@
 
 Monorepo: `apps/storefront` (shop, Astro on Workers), `packages/shared` (money, pricing, states, policy, PayNow), `public/` + `worker/` (the live Coming soon page). See `docs/ARCHITECTURE.md`, `PROGRESS.md`, `SECURITY.md`, `DECISIONS.md`.
 
-Checks: `npm ci && npm run check`. Storefront locally: `npm run build -w @sy/storefront && cd apps/storefront && npx wrangler dev`.
+Checks: `npm ci && npm run check`. Storefront locally: `npm run build -w @sy/storefront && npm run preview -w @sy/storefront` (http://localhost:8787; the script passes `--local-upstream` so the local host stays localhost even though the config has a staging route).
 
 Static "Coming soon" page (`public/`) plus a minimal Worker (`worker/`, `/health` only). Private repo. No secrets, IDs or tokens here.
 

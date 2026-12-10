@@ -1,11 +1,17 @@
 ---
 import Content from "../layouts/Content.astro";
+import { settings } from "../lib/data.ts";
+const s = await settings();
 ---
-<Content policy="shipping-returns" title="Shipping and returns" description="Free shipping across Singapore. Our returns policy in plain words.">
+<Content policy="shipping-returns" title="Shipping and returns" description="Shipping across Singapore and how returns work, in plain words.">
   <h2>Shipping</h2>
-  <ul><li>Free shipping anywhere in Singapore.</li><li>We ship after your payment is confirmed. Delivery time and courier: owner to confirm.</li><li>We do not ship outside Singapore.</li></ul>
+  <ul>
+    <li>{s.shipping_cents === 0 ? "Free shipping anywhere in Singapore." : "We deliver anywhere in Singapore."}</li>
+    <li>We ship after your payment is confirmed.{s.delivery_promise ? ` ${s.delivery_promise}` : ""}</li>
+    <li>We do not ship outside Singapore.</li>
+  </ul>
   <h2>Returns</h2>
-  <p>Owner to decide: return window, accepted reasons, who pays return shipping, and whether photos are needed. This section will state it once, clearly, with one refund timeline.</p>
+  <p>You can ask for a return within {s.returns_window_days} days of delivery. Open your order page, tell us why and add photos. We look at every request and answer on the same page.</p>
   <h2>Refunds</h2>
-  <p>Refunds are sent by PayNow to the account that paid. Timing: owner to confirm.</p>
+  <p>Approved refunds are sent by PayNow to the account that paid.</p>
 </Content>

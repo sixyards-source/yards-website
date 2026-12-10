@@ -8,7 +8,7 @@ import type { Db } from "./db.ts";
 export type PublicStatus = "available" | "reserved" | "sold" | "coming_soon";
 export type Location = "SG" | "IN";
 
-export const FILTER_KINDS = {
+const FILTER_KINDS = {
   type: "type",
   fabric: "fabric",
   bodyColour: "body_colour",
@@ -54,9 +54,8 @@ export interface Photo {
 }
 
 /** Statuses the public may see. Draft, withdrawn and returned pieces are never listed. */
-export const PUBLIC_STATUSES: readonly PublicStatus[] = ["available", "reserved", "sold", "coming_soon"];
 
-export const PUBLIC_COLUMNS = `s.id, s.sku, s.slug, s.title, s.story, s.type, s.fabric, s.weave, s.origin,
+const PUBLIC_COLUMNS = `s.id, s.sku, s.slug, s.title, s.story, s.type, s.fabric, s.weave, s.origin,
   s.body_colour, s.border_colour, s.design, s.occasion, s.zari, s.blouse, s.length_cm, s.weight_g,
   s.price_cents, s.status, s.location, s.published_at,
   (SELECT json_object('key', p.key, 'alt', p.alt, 'width', p.width, 'height', p.height)

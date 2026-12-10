@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /* global process, console */
-/* Refuses launch while owner-supplied wording is still placeholder text. Run by deploy-prod when LAUNCHED is "true". */
+/* Refuses launch while placeholder wording is left in the source. Empty owner settings and unpublished policies are listed by admin > Launch. Run by deploy-prod when LAUNCHED is "true". */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const MARKERS = [/to be confirmed/i, /owner to (confirm|decide|name|write)/i, /\bPlaceholder\b/, /Draft wording/i, /\(to be supplied\)/i];
+const MARKERS = [/to be confirmed/i, /owner to (confirm|decide|name|write)/i, /\bPlaceholder\b/, /\(to be supplied\)/i];
 const SKIP = new Set(["design.astro"]);
 const hits = [];
 function walk(dir) {

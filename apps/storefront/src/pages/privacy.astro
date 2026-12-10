@@ -1,11 +1,13 @@
 ---
 import Content from "../layouts/Content.astro";
+import { settings } from "../lib/data.ts";
+const dpo = (await settings()).dpo_contact;
 ---
 <Content policy="privacy" title="Privacy" description="How Six Yards by Shraddha collects and protects your personal data under Singapore's PDPA.">
   <p>We follow Singapore's Personal Data Protection Act (PDPA). This page says what we collect, why, and how to reach us.</p>
   <h2>What we collect</h2><ul><li>Your name, mobile number and delivery address, to deliver your order.</li><li>Your order and payment reference, to confirm your PayNow payment and keep invoices.</li><li>Your sign-in details (passkey or Google), to keep you signed in.</li></ul>
   <h2>What we do not do</h2><ul><li>No advertising trackers or analytics cookies.</li><li>We never sell or share your data for marketing.</li><li>No card details: we only accept PayNow.</li></ul>
   <h2>Cookies</h2><p>Only the cookies needed to keep you signed in and protect forms. Your bag, wishlist and recently viewed list are stored on your device.</p>
-  <h2>Where your data is held</h2><p>On Cloudflare's servers in the Asia-Pacific region (to be confirmed).</p>
-  <h2>Your choices</h2><p>You can download or delete your data from your account, or ask us. Data Protection Officer: owner to name.</p>
+  <h2>Where your data is held</h2><p>On Cloudflare's servers, with our database placed in the Asia-Pacific region.</p>
+  <h2>Your choices</h2><p>You can download or delete your data from your account, or ask us. {dpo && <>Data Protection Officer: {dpo}.</>}</p>
 </Content>

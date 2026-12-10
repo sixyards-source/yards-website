@@ -52,7 +52,7 @@ export async function staffSession(db: Db, staffId: string, token: string | unde
   return { token: t, steppedUpUntil: null, fresh: true };
 }
 
-export const STEP_UP_MINUTES = 15;
+const STEP_UP_MINUTES = 15;
 export async function markSteppedUp(db: Db, staffId: string, token: string): Promise<void> {
   await db.prepare("UPDATE staff_sessions SET stepped_up_until = ? WHERE token_hash = ? AND staff_id = ?")
     .bind(addMinutes(new Date(), STEP_UP_MINUTES).toISOString(), await sha256Hex(token), staffId).run();

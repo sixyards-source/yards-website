@@ -9,7 +9,7 @@ const ROUTES: [string, Action][] = [
   ["/holds", "inventory.read"], ["/orders", "orders.read"], ["/orders/new", "orders.write"], [`/orders/${FAKE}`, "orders.read"],
   [`/orders/${FAKE}/slip`, "customers.pii.read"], [`/orders/${FAKE}/invoice`, "orders.read"], ["/customers", "customers.read"],
   ["/subscribers", "customers.pii.read"], ["/subscribers/export", "customers.pii.read"], ["/enquiries", "enquiries.write"], ["/reviews", "content.write"], ["/stories", "content.write"], ["/stories/new", "content.write"], ["/content", "content.write"], ["/finance", "finance.read"],
-  ["/finance/export", "finance.read"], ["/settings", "settings.write"], ["/team", "team.write"], ["/audit", "audit.read"],
+  ["/finance/export", "finance.read"], ["/settings", "settings.write"], ["/launch", "settings.write"], ["/team", "team.write"], ["/audit", "audit.read"],
   [`/private/r/${FAKE}/${FAKE}.webp`, "orders.read"],
 ];
 

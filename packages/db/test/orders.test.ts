@@ -130,4 +130,19 @@ describe("orders and holds", () => {
     expect(r.s).toBe(r.i);
     expect(r.t).toBe(r.i);
   });
+
+  it("refunds add up: partial refunds accumulate and the database refuses any over-refund", async () => {
+    const db = seededDb();
+    const a = await createOrder(db, KEY, order([ID1]));
+    await confirmPayment(db, OWNER, a.id, { reference: "R", reason: "ok" });
+    const total = (await orderSummary(db, a.id))!.totalCents;
+    const half = Math.floor(total / 2);
+    await refund(db, OWNER, a.id, { amountCents: half, reference: "PN1", reason: "goodwill", kind: "goodwill" });
+    await expect(refund(db, OWNER, a.id, { amountCents: total - half + 1, reference: "PN2", reason: "x", kind: "partial" })).rejects.toThrow("amount");
+    // Simulates a racing refund that passed the app check: the trigger still blocks it.
+    expect(() => db.raw.prepare("INSERT INTO payments (id, order_id, kind, amount_cents, reference, reason, actor) VALUES ('X', ?, 'refund', ?, '', 'race', 'x')").run(a.id, total)).toThrow(/over_refund/);
+    await refund(db, OWNER, a.id, { amountCents: total - half, reference: "PN3", reason: "rest", kind: "partial" });
+    const n = (db.raw.prepare("SELECT count(*) AS n FROM invoices WHERE order_id = ? AND kind = 'credit_note'").get(a.id) as { n: number }).n;
+    expect(n).toBe(2);
+  });
 });

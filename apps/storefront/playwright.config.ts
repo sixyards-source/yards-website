@@ -15,7 +15,7 @@ export default defineConfig({
     { name: "prelaunch", testMatch: /prelaunch/, use: { ...chrome, baseURL: `http://localhost:${PRELAUNCH_PORT}` } },
   ],
   webServer: [
-    { command: `npm run db:e2e >/dev/null && npx wrangler dev --port ${LAUNCHED_PORT} --persist-to .wrangler/e2e`, url: `http://localhost:${LAUNCHED_PORT}/health`, timeout: 120_000 },
-    { command: `npx wrangler dev --port ${PRELAUNCH_PORT} --var LAUNCHED:false --inspector-port 9330 --persist-to .wrangler/e2e-prelaunch`, url: `http://localhost:${PRELAUNCH_PORT}/health`, timeout: 120_000 },
+    { command: `npm run db:e2e >/dev/null && npx wrangler dev --port ${LAUNCHED_PORT} --local-upstream localhost:${LAUNCHED_PORT} --persist-to .wrangler/e2e`, url: `http://localhost:${LAUNCHED_PORT}/health`, timeout: 120_000 },
+    { command: `npx wrangler dev --port ${PRELAUNCH_PORT} --local-upstream localhost:${PRELAUNCH_PORT} --var LAUNCHED:false --inspector-port 9330 --persist-to .wrangler/e2e-prelaunch`, url: `http://localhost:${PRELAUNCH_PORT}/health`, timeout: 120_000 },
   ],
 });

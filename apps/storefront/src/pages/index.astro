@@ -90,17 +90,16 @@ const q = (key: string, v: string) => `/shop?${new URLSearchParams({ [key]: v })
       <NewsletterForm id="home" back="/" />
     </section>
 
-    <section class="container section story">
-      <Photo label="Owner photo (to be supplied)" wide />
+    {cfg?.story_text && <section class="container section story">
       <div>
         <p class="eyebrow">Our story</p>
         <h2>Six yards, chosen one by one</h2>
-        <p class="muted">Placeholder: the owner's short story goes here, in her own words.</p>
+        <p class="muted">{cfg.story_text}</p>
         <a class="btn btn-outline" href="/about">Read more</a>
         <p class="share">
           <a href={`https://wa.me/${cfg?.whatsapp.replace(/\D/g, "") ?? ""}`}>Questions? WhatsApp us</a>
         </p>
       </div>
-    </section>
+    </section>}
   </Shop>
 )}

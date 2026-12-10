@@ -13,6 +13,11 @@ export const SETTING_DEFAULTS = {
   instagram: "six.yard.stories",
   address: "",
   hours: "",
+  /** Owner-supplied wording. Empty = not set yet; the launch checklist (admin > Launch) lists what is still empty. */
+  business_details: "",
+  delivery_promise: "",
+  dpo_contact: "",
+  story_text: "",
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
@@ -58,4 +63,22 @@ export async function cronStatus(db: Db, now = new Date()): Promise<{ running: b
   const get = (k: string) => rows.find((r) => r.key === k)?.value ?? null;
   const last = get("last_cron_run");
   return { running: !!last && now.getTime() - Date.parse(last) < 15 * 60_000, alertsOn: get("alerts_on") === "1", lastRun: last };
+}
+
+export interface ReadinessItem { key: string; label: string; ok: boolean; where: string }
+
+/** What must be filled in before LAUNCHED=true. Owner-only wording and published policies. */
+export async function launchReadiness(db: Db): Promise<ReadinessItem[]> {
+  const s = await getSettings(db);
+  const published = new Set((await db.prepare("SELECT DISTINCT slug FROM policy_versions").all<{ slug: string }>()).results.map((r) => r.slug));
+  const set = (v: string) => v.trim().length > 0;
+  return [
+    { key: "business_details", label: "Business name, UEN and GST line for invoices (D1)", ok: set(s.business_details), where: "/settings" },
+    { key: "delivery_promise", label: "Delivery promise sentence (D6)", ok: set(s.delivery_promise), where: "/settings" },
+    { key: "dpo_contact", label: "Data Protection Officer name and contact (D7)", ok: set(s.dpo_contact), where: "/settings" },
+    { key: "story_text", label: "Our story text for the home page", ok: set(s.story_text), where: "/settings" },
+    { key: "policy_shipping", label: "Shipping and returns policy published (D5, D6)", ok: published.has("shipping-returns"), where: "/content" },
+    { key: "policy_privacy", label: "Privacy policy published", ok: published.has("privacy"), where: "/content" },
+    { key: "policy_terms", label: "Terms of sale published", ok: published.has("terms"), where: "/content" },
+  ];
 }

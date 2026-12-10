@@ -32,7 +32,7 @@ const SQL_STATUS = `UPDATE sarees SET status = ?2, updated_at = strftime('%Y-%m-
   published_at = CASE WHEN ?2 IN ('available','coming_soon') THEN coalesce(published_at, strftime('%Y-%m-%dT%H:%M:%fZ','now')) ELSE published_at END,
   version = version + 1 WHERE id = ?1 AND status = ?3`;
 
-export const slugify = (title: string, sku: string): string =>
+const slugify = (title: string, sku: string): string =>
   `${title}-${sku}`.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
 
 const values = (id: string, s: SareeInput) => [
@@ -101,9 +101,9 @@ export async function belowFloor(db: Db, id: string, priceCents: number): Promis
 // ───────── Photos ─────────
 export const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 export const PHOTO_MAX_PER_SAREE = 7;
-export const PHOTO_TOTAL_CAP_BYTES = 2 * 1024 ** 3;
+const PHOTO_TOTAL_CAP_BYTES = 2 * 1024 ** 3;
 
-export async function photoUsage(db: Db): Promise<{ bytes: number }> {
+async function photoUsage(db: Db): Promise<{ bytes: number }> {
   const r = await db.prepare("SELECT coalesce(sum(bytes), 0) AS bytes FROM photos").first<{ bytes: number }>();
   return { bytes: r?.bytes ?? 0 };
 }

@@ -92,7 +92,7 @@ Astro.response.headers.set("cache-control", "public, max-age=0, must-revalidate"
         <li>{cfg.shipping_cents === 0 ? "Free shipping in Singapore" : "Delivery in Singapore"}</li>
         <li>Help on WhatsApp</li>
       </ul>
-      <p class="notice"><Icon name="truck" /><span>Free shipping in Singapore. Usually delivered in 2–3 working days after payment is confirmed (to be confirmed by the owner).</span></p>
+      <p class="notice"><Icon name="truck" /><span>{cfg.shipping_cents === 0 ? "Free shipping in Singapore." : "Delivery in Singapore."}{cfg.delivery_promise ? ` ${cfg.delivery_promise}` : ""}</span></p>
       <p class="notice"><Icon name="lock" /><span>Pay by PayNow. Reserving holds this saree for you while you pay.</span></p>
 
       <div class="accordion">
@@ -117,11 +117,11 @@ Astro.response.headers.set("cache-control", "public, max-age=0, must-revalidate"
             </table>
           </div>
         </details>
-        <details><summary>Care</summary><div class="acc-body"><p>Placeholder: care note for {saree.fabric.toLowerCase()} (owner to write). Dry clean first wash. Store wrapped in soft cotton, away from damp.</p><a href="/care">Full care guide</a></div></details>
+        <details><summary>Care</summary><div class="acc-body"><p>Dry clean the first time. Store wrapped in soft cotton, away from damp.</p><a href="/care">Full care guide</a></div></details>
         <details id="ask" open={!!sent}><summary>Ask about this saree</summary><div class="acc-body">
           {sent && <p class="notice" role="status">{sent}</p>}
           <EnquiryForm kind="saree" sareeId={saree.id} back={`/saree/${saree.slug}`} id="ask" /></div></details>
-        <details><summary>Shipping and returns</summary><div class="acc-body"><p>Free shipping across Singapore. Returns policy to be confirmed by the owner.</p><a href="/shipping-returns">Read the policy</a></div></details>
+        <details><summary>Shipping and returns</summary><div class="acc-body"><p>{cfg.shipping_cents === 0 ? "Free shipping across Singapore." : "Delivery across Singapore."} Read our returns policy for how to ask for a return.</p><a href="/shipping-returns">Read the policy</a></div></details>
       </div>
 
       <div class="share" aria-label="Share">

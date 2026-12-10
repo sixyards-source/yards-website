@@ -5,9 +5,9 @@ import { createSaree } from "./inventory.ts";
 
 export const CSV_COLUMNS = ["sku", "title", "type", "fabric", "bodyColour", "priceSGD", "story", "weave", "origin",
   "borderColour", "design", "occasion", "zari", "blouse", "lengthCm", "weightG", "location"] as const;
-export const CSV_MAX_ROWS = 500;
+const CSV_MAX_ROWS = 500;
 
-export function parseCsv(text: string): string[][] {
+function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";

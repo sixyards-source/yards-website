@@ -1,9 +1,9 @@
 import { cents, type Cents } from "./money.ts";
 
 /** Internal handling cost added to cost price before margin (S$10). */
-export const LANDED_COST_ADD: Cents = cents(1000);
+const LANDED_COST_ADD: Cents = cents(1000);
 /** Minimum markup on landed cost. */
-export const FLOOR_MULTIPLIER_PERCENT = 125;
+const FLOOR_MULTIPLIER_PERCENT = 125;
 
 /** Landed cost = cost + S$10. Internal only, never public. */
 export function landedCost(cost: Cents): Cents {

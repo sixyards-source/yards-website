@@ -1,6 +1,15 @@
 ---
 import Content from "../layouts/Content.astro";
+import { settings } from "../lib/data.ts";
+const s = await settings();
 ---
 <Content policy="terms" title="Terms" description="Terms of sale at Six Yards by Shraddha.">
-  <p>Owner to confirm the final terms. They will cover: one-of-one pieces, the 2-hour hold, PayNow payment, delivery in Singapore only, returns and refunds, and how we handle colour differences between photos and real life.</p>
+  <h2>Our pieces</h2>
+  <p>Every saree is one of a kind. When it is sold, it is gone. Colours can look a little different on your screen and in real life.</p>
+  <h2>Reserving and paying</h2>
+  <p>Reserving holds a saree for you for {Math.round(s.hold_minutes / 60 * 10) / 10} hours while you pay by PayNow. If payment is not made in time, the hold ends and the saree goes back on sale.</p>
+  <h2>Delivery</h2>
+  <p>We deliver in Singapore only. See Shipping and returns for details.</p>
+  <h2>Returns and refunds</h2>
+  <p>See Shipping and returns.</p>
 </Content>

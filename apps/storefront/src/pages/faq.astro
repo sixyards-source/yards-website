@@ -1,11 +1,13 @@
 ---
 import Content from "../layouts/Content.astro";
+import { settings } from "../lib/data.ts";
+const hours = (await settings()).hours;
 const faqs = [
   ["Is every saree really one of a kind?", "Yes. Each listing is a single piece. When it sells, it is gone."],
   ["How do I pay?", "By PayNow only. You scan a QR with the exact amount and a reference. We do not take cards."],
   ["How long is a saree held for me?", "2 hours from when you reserve. Message us on WhatsApp if you need more time."],
   ["Do you ship outside Singapore?", "No, Singapore only, and shipping is free."],
-  ["Can I see a saree in person?", "Owner to confirm whether viewing appointments are offered."],
+  ["Can I see a saree in person?", hours ? `You can ask to see a piece in person: ${hours}. Send us a request from the Contact page or on WhatsApp.` : "Message us on WhatsApp or send a request from the Contact page and we will tell you what is possible."],
 ] as const;
 ---
 <Content title="FAQ" description="Answers to common questions about Six Yards sarees, payment and delivery.">

@@ -35,3 +35,11 @@ DNSSEC on; CAA `letsencrypt.org`, `pki.goog`, `digicert.com` (Cloudflare's CAs);
 
 ## 4. First deploy
 Run CI on `main` (deploys staging). Check `curl -I https://staging.sixyards.store/health`. Production: Actions > deploy-prod > type `DEPLOY`. It stays Coming soon until `LAUNCHED` is set to `"true"` by the owner's launch decision.
+
+## Hostnames and deploy-time settings (set once, then every deploy applies them)
+Hostnames are in the wrangler configs: `staging.sixyards.store` (storefront), `admin-staging.sixyards.store` and `admin.sixyards.store` (admin). Wrangler creates the DNS records on deploy. The production storefront route is added at launch only, because the live Coming soon Worker still owns `sixyards.store`. Photos are served from the storefront itself at `/img/`, so no `img.` hostname is needed.
+GitHub repository **Variables** read by the deploy (all optional until you have them; a missing one just leaves that feature off):
+- `ALERT_TO`: the verified order-alert address. Adds the `ALERTS` email binding and sets the address. Email Routing must be on first.
+- `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD_STAGING`, `ACCESS_AUD_PROD`: from Zero Trust. Without them the admin refuses everyone (safe).
+- `SMOKE_URL`: e.g. `https://staging.sixyards.store`. After a staging deploy the pipeline calls `/health` there.
+Launch: admin > Launch lists the owner wording and policies still to fill in; `node scripts/launch-check.mjs` checks the source.

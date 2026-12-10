@@ -1,6 +1,5 @@
 /** Input schemas. Every route validates with these; unknown fields are rejected (.strict()). */
 import { z } from "zod";
-import { SAREE_STATUSES } from "./states.ts";
 
 const text = (max: number) => z.string().trim().max(max);
 const line = (min: number, max: number) => z.string().trim().min(min).max(max).regex(/^\P{Cc}*$/u, "No control characters");
@@ -14,7 +13,7 @@ export const postalCode = z.string().trim().regex(/^\d{6}$/, "Enter a 6-digit po
 
 export const sku = z.string().trim().toUpperCase().regex(/^SY-[A-Z0-9-]{1,17}$/, "SKU looks like SY-123");
 export const slug = z.string().trim().toLowerCase().max(80).regex(/^[a-z0-9-]+$/).refine((v) => !/^-|-$|--/.test(v), "Invalid slug");
-export const centsInt = z.coerce.number().int().min(0).max(10_000_000);
+const centsInt = z.coerce.number().int().min(0).max(10_000_000);
 
 export const sareeInput = z.object({
   sku,
@@ -45,10 +44,6 @@ export const sareePrivateInput = z.object({
 }).strict();
 export type SareePrivateInput = z.infer<typeof sareePrivateInput>;
 
-export const statusChange = z.object({
-  status: z.enum(SAREE_STATUSES),
-  reason: text(200).default(""),
-}).strict();
 
 export const checkoutInput = z.object({
   items: z.array(z.string().regex(/^[0-9A-Z]{26}$/)).min(1).max(10),
@@ -117,7 +112,7 @@ export function fieldErrors(err: z.ZodError): Record<string, string> {
 
 export { z };
 
-export const NEWSLETTER_INTERESTS = ["new_arrivals", "events", "pop_ups"] as const;
+const NEWSLETTER_INTERESTS = ["new_arrivals", "events", "pop_ups"] as const;
 export const subscribeInput = z.object({
   email: z.string().trim().toLowerCase().max(254).email("Enter a valid email address"),
   interests: z.array(z.enum(NEWSLETTER_INTERESTS)).max(3).default([]),

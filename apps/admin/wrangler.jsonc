@@ -8,6 +8,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "send_metrics": false,
   "workers_dev": false,
+  "routes": [{ "pattern": "admin-staging.sixyards.store", "custom_domain": true }],
   "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true },
   "observability": { "enabled": true },
   "vars": { "ENVIRONMENT": "staging", "ACCESS_TEAM_DOMAIN": "", "ACCESS_AUD": "" },
@@ -21,6 +22,8 @@
   "env": {
     "production": {
       "name": "sy-admin-prod",
+      "workers_dev": false,
+      "routes": [{ "pattern": "admin.sixyards.store", "custom_domain": true }],
       "vars": { "ENVIRONMENT": "production", "ACCESS_TEAM_DOMAIN": "", "ACCESS_AUD": "" },
       "d1_databases": [
         { "binding": "DB", "database_name": "sy-prod", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../../packages/db/migrations" }

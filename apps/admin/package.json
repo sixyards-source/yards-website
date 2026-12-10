@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev --var ENVIRONMENT:dev --persist-to ../storefront/.wrangler/state",
+    "dev": "wrangler dev --port 8788 --local-upstream localhost:8788 --var ENVIRONMENT:dev --persist-to ../storefront/.wrangler/state",
     "build": "astro build",
     "typecheck": "astro check && tsc -p tsconfig.worker.json",
     "db:local": "wrangler d1 migrations apply DB --local --persist-to ../storefront/.wrangler/state && wrangler d1 execute DB --local --persist-to ../storefront/.wrangler/state --file ../../packages/db/seed/dev.sql",

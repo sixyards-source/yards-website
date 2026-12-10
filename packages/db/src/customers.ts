@@ -27,7 +27,7 @@ export async function createCustomer(db: Db, c: { name?: string; email?: string 
   return id;
 }
 
-export async function getCustomer(db: Db, id: string): Promise<Customer | null> {
+async function getCustomer(db: Db, id: string): Promise<Customer | null> {
   return db.prepare(SQL_CUSTOMER).bind(id).first<Customer>();
 }
 
@@ -228,7 +228,7 @@ export async function mergeCustomers(db: Db, actor: string, keep: string, drop: 
 
 // ───────── Admin-assisted recovery (customer lost their passkey and has no Google link) ─────────
 const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
-export const RECOVERY_MINUTES = 15;
+const RECOVERY_MINUTES = 15;
 const normaliseCode = (c: string): string => c.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 /** Issues a one-time code. Only its hash is stored; the plain code is returned once, to be read out over WhatsApp. */

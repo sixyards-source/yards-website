@@ -1,12 +1,13 @@
 ---
 import "../../../styles/admin.css";
 import { env } from "cloudflare:workers";
-import { adminOrder } from "@sy/db";
+import { adminOrder, getSettings } from "@sy/db";
 import { formatSGD, cents } from "@sy/shared";
 import { guard, dmy } from "../../../lib/guard.ts";
 const g = guard(Astro, "orders.read"); if (g) return g;
 const o = await adminOrder(env.DB, Astro.params.id ?? "");
 if (!o) return new Response("Not found", { status: 404 });
+const business = (await getSettings(env.DB)).business_details;
 const money = (n: number) => `${n < 0 ? "−" : ""}${formatSGD(cents(Math.abs(n)))}`;
 ---
 <!doctype html>
@@ -22,7 +23,7 @@ const money = (n: number) => `${n < 0 ? "−" : ""}${formatSGD(cents(Math.abs(n)
         {o.items.map((i) => <tr><td>{i.sku} · {i.title}</td><td>{money(i.priceCents)}</td></tr>)}
         <tr><td>Shipping</td><td>{money(Number(o.shippingCents))}</td></tr></tbody></table>}
       <p><strong>Total {money(inv.amountCents)}</strong> · Paid by PayNow</p>
-      <p class="small muted">Business registration and GST details: to be confirmed by the owner (decision D1).</p>
+      {business && <p class="small muted">{business}</p>}
     </section>
   ))}
 </main></body></html>

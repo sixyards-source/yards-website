@@ -9,7 +9,7 @@ export default defineConfig({
   use: { trace: "off", baseURL: `http://localhost:${PORT}`, ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 } },
   projects: [{ name: "admin" }],
   webServer: {
-    command: `npm run db:e2e >/dev/null && npx wrangler dev --port ${PORT} --var ENVIRONMENT:dev --persist-to .wrangler/e2e --inspector-port 9331`,
+    command: `npm run db:e2e >/dev/null && npx wrangler dev --port ${PORT} --local-upstream localhost:${PORT} --var ENVIRONMENT:dev --persist-to .wrangler/e2e --inspector-port 9331`,
     url: `http://localhost:${PORT}/health`,
     timeout: 120_000,
   },

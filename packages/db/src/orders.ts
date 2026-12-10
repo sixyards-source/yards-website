@@ -16,7 +16,7 @@ export class OrderError extends Error {
 }
 
 /** HMAC of the normalised phone: lets customers track orders without us scanning or logging phones. */
-export async function phoneHash(key: string, phone: string): Promise<string> {
+async function phoneHash(key: string, phone: string): Promise<string> {
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(phone.replace(/\D/g, "").slice(-8)));
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -265,7 +265,12 @@ export async function refund(db: Db, actor: string, id: string, r: { amountCents
       .bind(id, -r.amountCents),
   ];
   if (status === "return_received" && r.amountCents === left) stmts.push(transition(db, id, status, "refunded"));
-  await db.batch(stmts);
+  try {
+    await db.batch(stmts);
+  } catch (err) {
+    if (isDbError(err, "over_refund")) throw new OrderError("amount"); // a parallel refund got there first
+    throw err;
+  }
   await audit(db, { actor, action: "order.refund", target: id, details: { amountCents: r.amountCents, kind: r.kind } });
 }
 

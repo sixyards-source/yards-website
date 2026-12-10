@@ -1,0 +1,14 @@
+---
+import Admin from "../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { launchReadiness } from "@sy/db";
+import { guard } from "../lib/guard.ts";
+const g = guard(Astro, "settings.write"); if (g) return g;
+const items = await launchReadiness(env.DB);
+const open = items.filter((i) => !i.ok).length;
+---
+<Admin title="Launch checklist (owner)">
+  <p>{open === 0 ? "Everything on this list is filled in." : `${open} item${open === 1 ? "" : "s"} still to do before launch.`} Also needed: PayNow QR, real photos, the S$1 PayNow test, the restore drill and the security test.</p>
+  <div class="table-wrap"><table><thead><tr><th>Item</th><th>Status</th><th></th></tr></thead>
+    <tbody>{items.map((i) => <tr><td>{i.label}</td><td>{i.ok ? "Done" : "To do"}</td><td>{!i.ok && <a href={i.where}>Open</a>}</td></tr>)}</tbody></table></div>
+</Admin>

@@ -7,9 +7,14 @@
   "compatibility_date": "2026-11-15",
   "compatibility_flags": ["nodejs_compat"],
   "send_metrics": false,
+  // Staging hostname. Production routes are added at launch (the live Coming soon Worker "yards-website" still owns sixyards.store).
+  "workers_dev": false,
+  "routes": [{ "pattern": "staging.sixyards.store", "custom_domain": true }],
   "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true },
   "observability": { "enabled": true },
-  "vars": { "LAUNCHED": "true", "ENVIRONMENT": "staging", "PAYNOW_ENABLED": "false" },
+  "vars": { "LAUNCHED": "true", "ENVIRONMENT": "staging", "PAYNOW_ENABLED": "false", "ALERT_FROM": "alerts@sixyards.store", "ADMIN_URL": "https://admin-staging.sixyards.store" },
+  // Owner alerts: scripts/deploy.sh swaps this for the ALERTS binding only when the ALERT_TO repo variable is set (Email Routing must be on first).
+  "send_email": [],
   "d1_databases": [
     { "binding": "DB", "database_name": "sy-staging", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../../packages/db/migrations" }
   ],
@@ -21,7 +26,9 @@
   "env": {
     "production": {
       "name": "sy-storefront-prod",
-      "vars": { "LAUNCHED": "false", "ENVIRONMENT": "production", "PAYNOW_ENABLED": "false" },
+      "workers_dev": false,
+      "vars": { "LAUNCHED": "false", "ENVIRONMENT": "production", "PAYNOW_ENABLED": "false", "ALERT_FROM": "alerts@sixyards.store", "ADMIN_URL": "https://admin.sixyards.store" },
+      "send_email": [],
       "d1_databases": [
         { "binding": "DB", "database_name": "sy-prod", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../../packages/db/migrations" }
       ],
