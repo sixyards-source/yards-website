@@ -114,4 +114,20 @@ describe("orders and holds", () => {
     expect(await status(db, "demo-2")).toBe("available");
     expect(h).toBeTruthy();
   });
+
+  it("alerts the owner once, however often 'I have paid' is posted", async () => {
+    const db = seededDb();
+    const a = await createOrder(db, "k", { items: ["DEMO0000000000000000000001"], name: "N", phone: "91234567", delivery: "collect", line1: "", line2: "", postalCode: "", note: "", idempotencyKey: null, customerId: null });
+    await markCustomerPaid(db, a.id); await markCustomerPaid(db, a.id); await markCustomerPaid(db, a.id);
+    const n = (db.raw.prepare("SELECT count(*) AS n FROM outbox WHERE kind = 'order.customer_paid'").get() as { n: number }).n;
+    expect(n).toBe(1);
+  });
+
+  it("totals always match the item prices stored on the order", async () => {
+    const db = seededDb();
+    const a = await createOrder(db, "k", { items: ["DEMO0000000000000000000001", "DEMO0000000000000000000002"], name: "N", phone: "91234567", delivery: "collect", line1: "", line2: "", postalCode: "", note: "", idempotencyKey: null, customerId: null });
+    const r = db.raw.prepare("SELECT subtotal_cents AS s, total_cents AS t, (SELECT sum(price_cents) FROM order_items WHERE order_id = o.id) AS i FROM orders o WHERE id = ?").get(a.id) as { s: number; t: number; i: number };
+    expect(r.s).toBe(r.i);
+    expect(r.t).toBe(r.i);
+  });
 });

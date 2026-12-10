@@ -2,6 +2,8 @@
 import Shop from "../layouts/Shop.astro";
 import Photo from "../components/Photo.astro";
 import "../styles/fonts-design.css";
+import { env } from "cloudflare:workers";
+if (env.ENVIRONMENT === "production") return new Response(null, { status: 404 });
 const themes = [
   { id: "heritage", name: "A · Heritage", fonts: "Cormorant Garamond + Inter", note: "Warm off-white, logo maroon, classic serif. Closest to the Coming soon page." },
   { id: "gallery", name: "B · Gallery", fonts: "Fraunces + Source Sans 3", note: "Pure white, lots of space, photos lead. Feels like a boutique." },

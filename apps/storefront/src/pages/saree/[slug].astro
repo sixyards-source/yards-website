@@ -42,7 +42,7 @@ const jsonLd = JSON.stringify({
     shippingDetails: { "@type": "OfferShippingDetails", shippingRate: { "@type": "MonetaryAmount", value: "0", currency: "SGD" }, shippingDestination: { "@type": "DefinedRegion", addressCountry: "SG" } },
   },
 }).replaceAll("<", "\\u003c");
-Astro.response.headers.set("cache-control", "public, max-age=60");
+Astro.response.headers.set("cache-control", "public, max-age=0, must-revalidate");
 ---
 <Shop title={saree.title} description={`${saree.title}: ${saree.fabric} ${saree.type.toLowerCase()} saree, ${saree.bodyColour.toLowerCase()} with ${saree.borderColour.toLowerCase()} border. ${shown}. Free shipping in Singapore.`}>
   <script slot="head" type="application/ld+json" set:html={jsonLd} />

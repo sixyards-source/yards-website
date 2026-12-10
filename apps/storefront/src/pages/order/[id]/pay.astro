@@ -2,7 +2,8 @@
 import Shop from "../../../layouts/Shop.astro";
 import { db, settings } from "../../../lib/data.ts";
 import { dmy } from "../../../lib/format.ts";
-import { orderSummary, markCustomerPaid } from "@sy/db";
+import { orderSummary, markCustomerPaid, rateLimit } from "@sy/db";
+import { clientKey } from "../../../server/session.ts";
 import { buildPayNowPayload, qrPath, formatSGD, cents, type PayNowProxy } from "@sy/shared";
 import { env } from "cloudflare:workers";
 
@@ -11,7 +12,7 @@ if (!/^[0-9A-Z]{26}$/.test(id)) return new Response(null, { status: 404 });
 
 if (Astro.request.method === "POST") {
   const fd = await Astro.request.formData();
-  if (fd.get("action") === "paid") await markCustomerPaid(db(), id);
+  if (fd.get("action") === "paid" && (await rateLimit(db(), `paid:${await clientKey(Astro.request)}`, 10, 600))) await markCustomerPaid(db(), id);
   return Astro.redirect(`/order/${id}/pay`, 303);
 }
 

@@ -43,7 +43,7 @@ if (!o) return new Response(null, { status: 404 });
 const events = await orderEvents(db(), id);
 const flash = message(Astro.url);
 const reviewable = me && (o.status === "delivered" || o.status === "completed");
-const returnable = o.status === "delivered" && Date.now() - Date.parse(events.at(-1)?.at ?? o.createdAt) <= cfg.returns_window_days * 86_400_000;
+const returnable = o.status === "delivered" && Date.now() - Date.parse(events.findLast((e) => e.status === "delivered")?.at ?? o.createdAt) <= cfg.returns_window_days * 86_400_000;
 Astro.response.headers.set("cache-control", "private, no-store");
 Astro.response.headers.set("referrer-policy", "no-referrer");
 ---

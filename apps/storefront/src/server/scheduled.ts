@@ -16,7 +16,9 @@ export async function runScheduled(env: Env): Promise<void> {
 
   // Retention purge (PDPA): once a day, shortly after 03:00 Singapore time (19:00 UTC).
   const now = new Date();
-  if (now.getUTCHours() === 19 && now.getUTCMinutes() < 5) {
+  const last = await db.prepare("SELECT value FROM settings WHERE key = 'last_retention_run'").first<{ value: string }>();
+  if (!last || now.getTime() - Date.parse(last.value) > 23 * 3600_000) {
+    await db.prepare("INSERT INTO settings (key, value) VALUES ('last_retention_run', ?1) ON CONFLICT(key) DO UPDATE SET value = ?1, updated_at = ?1").bind(now.toISOString()).run();
     const { purgeExpired } = await import("@sy/db");
     const r = await purgeExpired(db, now);
     const bucket = (env as unknown as { PRIVATE_FILES?: { delete(keys: string[]): Promise<void> } }).PRIVATE_FILES;

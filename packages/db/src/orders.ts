@@ -50,7 +50,9 @@ const SQL_ITEMS_PRICE = `SELECT id, sku, title, price_cents AS priceCents, statu
 const SQL_BUMP = "UPDATE counters SET value = value + 1 WHERE name = ?";
 const SQL_INSERT_ORDER = `INSERT INTO orders (id, number, customer_id, source, contact_name, contact_phone, phone_hash, ship_line1, ship_line2, ship_postal,
   delivery, subtotal_cents, shipping_cents, total_cents, pay_reference, pay_expires_at, note, idempotency_key)
-  VALUES (?1, (SELECT value FROM counters WHERE name = 'order'), ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)`;
+  VALUES (?1, (SELECT value FROM counters WHERE name = 'order'), ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10,
+  (SELECT coalesce(sum(price_cents), 0) FROM sarees WHERE id IN (SELECT value FROM json_each(?16))), ?11,
+  (SELECT coalesce(sum(price_cents), 0) FROM sarees WHERE id IN (SELECT value FROM json_each(?16))) + ?11, ?12, ?13, ?14, ?15)`;
 const SQL_INSERT_ITEM = `INSERT INTO order_items (order_id, saree_id, sku, title, price_cents) SELECT ?1, id, sku, title, price_cents FROM sarees WHERE id = ?2`;
 const SQL_INSERT_HOLD = `INSERT INTO reservations (id, saree_id, order_id, kind, expires_at) VALUES (?, ?, ?, 'web', ?)`;
 const SQL_TAKE_DM = `UPDATE reservations SET status = 'released' WHERE saree_id = ? AND status = 'active' AND kind = 'dm'`;
@@ -71,7 +73,6 @@ export async function createOrder(db: Db, phoneKey: string, o: NewOrder, now = n
   if (missing.length) throw new OrderError("not_available", missing);
 
   const s = await getSettings(db);
-  const subtotal = rows.reduce((a, r) => a + r.priceCents, 0);
   const shipping = o.delivery === "ship" ? s.shipping_cents : 0;
   const id = randomId();
   const expires = addMinutes(now, s.hold_minutes).toISOString();
@@ -80,7 +81,7 @@ export async function createOrder(db: Db, phoneKey: string, o: NewOrder, now = n
   const stmts: Stmt[] = [db.prepare(SQL_BUMP).bind("order")];
   stmts.push(db.prepare(SQL_INSERT_ORDER).bind(id, o.customerId, o.source ?? "web", o.name, o.phone, hash,
     o.delivery === "ship" ? o.line1 : "", o.delivery === "ship" ? o.line2 : "", o.delivery === "ship" ? o.postalCode : "",
-    o.delivery, subtotal, shipping, subtotal + shipping, paymentReference(), expires, o.note, o.idempotencyKey));
+    o.delivery, shipping, paymentReference(), expires, o.note, o.idempotencyKey, JSON.stringify(ids)));
   for (const sid of ids) {
     if (o.takeOverHolds) stmts.push(db.prepare(SQL_TAKE_DM).bind(sid));
     stmts.push(db.prepare(SQL_INSERT_ITEM).bind(id, sid));
@@ -158,7 +159,7 @@ export async function customerOrders(db: Db, customerId: string) {
 
 export async function markCustomerPaid(db: Db, id: string): Promise<boolean> {
   const r = await db.prepare(`UPDATE orders SET customer_says_paid_at = coalesce(customer_says_paid_at, ?2), updated_at = ?2
-    WHERE id = ?1 AND status = 'pending_payment'`).bind(id, nowIso()).run();
+    WHERE id = ?1 AND status = 'pending_payment' AND customer_says_paid_at IS NULL`).bind(id, nowIso()).run();
   if (r.meta.changes === 1) await enqueue(db, "order.customer_paid", { order: id });
   return r.meta.changes === 1;
 }

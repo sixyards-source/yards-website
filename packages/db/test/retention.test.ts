@@ -60,4 +60,13 @@ describe("purgeExpired", () => {
     expect(r.photoKeys).toEqual([key]);
     expect((db.raw.prepare("SELECT photo_keys AS k FROM returns WHERE id = 'R1'").get() as { k: string }).k).toBe("[]");
   });
+
+  it("purges old sent and long-failed outbox rows, keeps recent ones", async () => {
+    const db = seededDb();
+    const ins = db.raw.prepare("INSERT INTO outbox (kind, payload, sent_at, created_at) VALUES ('x','{}',?,?)");
+    const ago = (d: number) => new Date(NOW.getTime() - d * 86_400_000).toISOString();
+    ins.run(ago(40), ago(40)); ins.run(ago(5), ago(5)); ins.run(null, ago(100)); ins.run(null, ago(10));
+    await purgeExpired(db, NOW);
+    expect((db.raw.prepare("SELECT count(*) AS n FROM outbox").get() as { n: number }).n).toBe(2);
+  });
 });
