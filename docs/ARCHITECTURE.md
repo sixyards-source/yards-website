@@ -5,7 +5,7 @@ Customers ──► Cloudflare edge (TLS, WAF, rate limits, cache)
                  │
                  ├─► sy-storefront-{staging,prod}  Astro pages + Hono /api + /health
                  │        └─ D1 (apac), R2 public images (img.), R2 private
-                 └─► sy-admin-{staging,prod}       React SPA + Hono admin API (behind Access)
+                 └─► sy-admin-{staging,prod}       Astro (server-rendered) admin (behind Access)
 ```
 
 - `packages/shared`: rules used by both Workers (money, pricing, state machines, policy, PayNow).

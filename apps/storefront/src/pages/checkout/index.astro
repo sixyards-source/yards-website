@@ -1,7 +1,7 @@
 ---
 import Shop from "../../layouts/Shop.astro";
 import { db, settings } from "../../lib/data.ts";
-import { price } from "../../data/catalogue.ts";
+import { price } from "../../lib/labels.ts";
 import { sareesByIds, createOrder, addresses, rateLimit, recordConsent, OrderError } from "@sy/db";
 import { checkoutInput, fieldErrors, formatSGD, cents, isReservable, randomId } from "@sy/shared";
 import { env } from "cloudflare:workers";

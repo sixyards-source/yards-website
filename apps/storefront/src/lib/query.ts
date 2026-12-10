@@ -1,6 +1,6 @@
 /** Parse shop filters from URL query params (shareable, cacheable). Unknown values are ignored. */
 import type { Facets, FilterKey, ListQuery, Sort } from "@sy/db";
-import { PRICE_BANDS } from "../data/catalogue.ts";
+import { PRICE_BANDS } from "./labels.ts";
 
 export interface ShopQuery {
   filters: Partial<Record<FilterKey, string[]>>;

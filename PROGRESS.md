@@ -39,3 +39,7 @@ Live site: still Coming soon (unchanged). Everything below runs locally (Minifla
 
 ## Before launch (STOP points)
 Owner theme pick; real photos/captions; D1 business registration, D2 PayNow account; secrets + token + provisioning; S$1 real PayNow test; restore drill on staging; independent pentest; then `LAUNCHED=true`.
+
+## Production-readiness audit (10-12-2026)
+Fixed: one owner alert per "I have paid"; order totals computed in the database (no price race); `/design` returns 404 in production; daily retention runs by last-run time and old outbox rows are purged; return window counts from the delivered date; saree pages revalidate; pay page rate limited; admin dashboard warns when the cron is stale or alerts are not set up; one shared browser WebP module; leftover `data/catalogue.ts` renamed to `lib/labels.ts`; `deploy.sh` verifies the D1 id and can smoke-test `/health`; `scripts/launch-check.mjs` blocks `deploy-prod` once `LAUNCHED` is true while placeholder wording remains (14 places today, all owner-supplied).
+Open: `npm audit` css-what advisory (fix 8.1.0 is eligible on 16-12-2026 under the 14-day rule); Semgrep findings (owner decision A/B).

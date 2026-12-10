@@ -1,5 +1,5 @@
 ---
-import { STATUS_LABEL, type Status } from "../data/catalogue.ts";
+import { STATUS_LABEL, type Status } from "../lib/labels.ts";
 interface Props { status: Status; }
 const { status } = Astro.props;
 const cls = { available: "badge-available", reserved: "badge-reserved", sold: "badge-sold", coming_soon: "badge-coming" }[status];

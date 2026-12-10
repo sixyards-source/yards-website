@@ -3,7 +3,7 @@ import Shop from "../../layouts/Shop.astro";
 import ProductCard from "../../components/ProductCard.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import Icon from "../../components/Icon.astro";
-import { FILTER_LABELS, PRICE_BANDS, type FilterKey } from "../../data/catalogue.ts";
+import { FILTER_LABELS, PRICE_BANDS, type FilterKey } from "../../lib/labels.ts";
 import { parseQuery, toListQuery, withParam, PAGE_SIZE } from "../../lib/query.ts";
 import { db, facets } from "../../lib/data.ts";
 import { listSarees } from "@sy/db";

@@ -43,3 +43,19 @@ export async function setSetting(db: Db, key: string, value: string | number | b
   await db.prepare("INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, strftime('%Y-%m-%dT%H:%M:%fZ','now')) ON CONFLICT(key) DO UPDATE SET value = ?2, updated_at = excluded.updated_at")
     .bind(key, String(value)).run();
 }
+
+/** Operational flags written by the cron (not owner settings): last run time and whether owner alerts can be sent. */
+export async function recordCron(db: Db, alertsOn: boolean, now = new Date()): Promise<void> {
+  const at = now.toISOString();
+  await db.batch([
+    db.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('last_cron_run', ?1, ?1) ON CONFLICT(key) DO UPDATE SET value = ?1, updated_at = ?1").bind(at),
+    db.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('alerts_on', ?1, ?2) ON CONFLICT(key) DO UPDATE SET value = ?1, updated_at = ?2").bind(alertsOn ? "1" : "0", at),
+  ]);
+}
+
+export async function cronStatus(db: Db, now = new Date()): Promise<{ running: boolean; alertsOn: boolean; lastRun: string | null }> {
+  const rows = (await db.prepare("SELECT key, value FROM settings WHERE key IN ('last_cron_run','alerts_on')").all<{ key: string; value: string }>()).results;
+  const get = (k: string) => rows.find((r) => r.key === k)?.value ?? null;
+  const last = get("last_cron_run");
+  return { running: !!last && now.getTime() - Date.parse(last) < 15 * 60_000, alertsOn: get("alerts_on") === "1", lastRun: last };
+}

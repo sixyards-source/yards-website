@@ -28,6 +28,8 @@ export async function runScheduled(env: Env): Promise<void> {
 
   // Owner alerts: Cloudflare Email Routing to verified owner addresses only (free). Ids only, never customer details.
   const e = env as unknown as { ALERTS?: AlertBinding; ALERT_TO?: string; ALERT_FROM?: string; ADMIN_URL?: string };
+  const { recordCron } = await import("@sy/db");
+  await recordCron(db, !!(e.ALERTS && e.ALERT_TO && e.ALERT_FROM));
   if (!e.ALERTS || !e.ALERT_TO || !e.ALERT_FROM) return;
   const admin = e.ADMIN_URL ?? "";
   for (const m of await pendingOutbox(db)) {

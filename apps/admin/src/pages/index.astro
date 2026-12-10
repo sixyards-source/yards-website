@@ -1,10 +1,11 @@
 ---
 import Admin from "../layouts/Admin.astro";
 import { env } from "cloudflare:workers";
-import { dashboardCounts, recentAudit } from "@sy/db";
+import { dashboardCounts, recentAudit, cronStatus } from "@sy/db";
 import { guard, allowed, dmy } from "../lib/guard.ts";
 const g = guard(Astro, "inventory.read"); if (g) return g;
 const c = (await dashboardCounts(env.DB)) ?? {};
+const cron = await cronStatus(env.DB);
 const audit = allowed(Astro, "audit.read") ? await recentAudit(env.DB, 10) : [];
 const tiles = [
   { n: c.saidPaid, label: "Say they have paid", href: "/orders?status=pending_payment" },
@@ -19,6 +20,8 @@ const tiles = [
 ];
 ---
 <Admin title="Dashboard">
+  {!cron.running && <p class="notice notice-error" role="alert">The background job (holds, alerts) has not run in the last 15 minutes. Expired holds may not be released. {cron.lastRun ? `Last run ${dmy(cron.lastRun)}.` : "It has never run here."}</p>}
+  {cron.running && !cron.alertsOn && <p class="notice notice-error" role="alert">Order alerts are not set up, so you will not be told about new orders or payments. Check this page for them, or follow scripts/provision.md step 5.</p>}
   <div class="grid">{tiles.map((t) => <a class="card stat" href={t.href}><b>{t.n ?? 0}</b>{t.label}</a>)}</div>
   {audit.length > 0 && (
     <>
