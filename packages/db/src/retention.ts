@@ -1,4 +1,5 @@
 /** Retention purge (PDPA). Runs from the 5-minute cron at most once a day. Owner-set periods live in settings (defaults 5 y / 2 y). */
+import { RETURN_KEY_RE } from "@sy/shared";
 import type { Db } from "./db.ts";
 import { getSettings } from "./settings.ts";
 import { deleteAccount } from "./customers.ts";
@@ -38,7 +39,7 @@ export async function purgeExpired(db: Db, now = new Date()): Promise<PurgeResul
 
   const photoKeys: string[] = [];
   for (const r of (await db.prepare(SQL_RETURN_PHOTOS).bind(daysAgo(now, 90)).all<{ id: string; photoKeys: string }>()).results) {
-    try { photoKeys.push(...(JSON.parse(r.photoKeys) as string[]).filter((k) => /^r\/[0-9A-Z]{26}\/[0-9A-Z]{26}\.webp$/.test(k))); } catch { /* malformed: just clear it */ }
+    try { photoKeys.push(...(JSON.parse(r.photoKeys) as string[]).filter((k) => RETURN_KEY_RE.test(k))); } catch { /* malformed: just clear it */ }
     await db.prepare(SQL_CLEAR_PHOTOS).bind(r.id).run();
   }
 

@@ -1,13 +1,6 @@
 import type { OrderStatus } from "@sy/shared";
 
-/** DD-MM-YYYY in Singapore time. */
-export function dmy(iso: string | null | undefined, withTime = false): string {
-  if (!iso) return "";
-  const sg = new Date(Date.parse(iso) + 8 * 3600_000);
-  const p = (n: number) => String(n).padStart(2, "0");
-  const d = `${p(sg.getUTCDate())}-${p(sg.getUTCMonth() + 1)}-${sg.getUTCFullYear()}`;
-  return withTime ? `${d}, ${p(sg.getUTCHours())}:${p(sg.getUTCMinutes())}` : d;
-}
+export { dmy } from "@sy/shared";
 
 export const ORDER_LABEL: Record<OrderStatus, string> = {
   pending_payment: "Awaiting payment", paid: "Paid, being prepared", packed: "Packed", shipped: "On its way", delivered: "Delivered",

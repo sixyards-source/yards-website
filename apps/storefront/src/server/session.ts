@@ -16,12 +16,7 @@ export const sessionClearCookie = (req: Request) => setCookie(sessionCookie(req)
 export const challengeSetCookie = (req: Request, id: string) => setCookie(challengeCookie(req), id, { maxAge: 300, secure: secure(req) });
 export const challengeClearCookie = (req: Request) => setCookie(challengeCookie(req), "", { maxAge: 0, secure: secure(req) });
 
-/** HMAC key for phone lookups: a Worker secret in production; a fixed key only outside production. */
-export function phoneKey(env: { ENVIRONMENT: string; PHONE_HASH_KEY?: string | undefined }): string {
-  if (env.PHONE_HASH_KEY) return env.PHONE_HASH_KEY;
-  if (env.ENVIRONMENT === "production") throw new Error("PHONE_HASH_KEY missing");
-  return "dev-only-phone-key";
-}
+export { phoneKey } from "@sy/shared";
 
 /** Rate-limit key from the client IP, hashed so raw IPs are never stored. */
 export async function clientKey(req: Request): Promise<string> {

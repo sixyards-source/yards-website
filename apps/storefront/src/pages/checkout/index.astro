@@ -3,15 +3,14 @@ import Shop from "../../layouts/Shop.astro";
 import { db, settings } from "../../lib/data.ts";
 import { price } from "../../lib/labels.ts";
 import { sareesByIds, createOrder, addresses, rateLimit, recordConsent, OrderError } from "@sy/db";
-import { checkoutInput, fieldErrors, formatSGD, cents, isReservable, randomId } from "@sy/shared";
+import { checkoutInput, fieldErrors, formatSGD, cents, isReservable, randomId, isId } from "@sy/shared";
 import { env } from "cloudflare:workers";
 import { phoneKey, clientKey } from "../../server/session.ts";
 
-const ID = /^[0-9A-Z]{26}$/;
 const me = Astro.locals.customer;
 const cfg = await settings();
 const param = Astro.url.searchParams.get("buy") ?? Astro.url.searchParams.get("items") ?? "";
-let ids = [...new Set(param.split(",").filter((x) => ID.test(x)))].slice(0, 10);
+let ids = [...new Set(param.split(",").filter((x) => isId(x)))].slice(0, 10);
 let values: Record<string, string> = {};
 let errors: Record<string, string> = {};
 let error: string | null = null;
@@ -19,7 +18,7 @@ let error: string | null = null;
 if (Astro.request.method === "POST") {
   const fd = await Astro.request.formData();
   values = Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === "string")) as Record<string, string>;
-  ids = fd.getAll("items").filter((v): v is string => typeof v === "string" && ID.test(v)).slice(0, 10);
+  ids = fd.getAll("items").filter((v): v is string => isId(v)).slice(0, 10);
   const parsed = checkoutInput.safeParse({
     items: ids, name: values.name, phone: values.phone, delivery: values.delivery === "collect" && cfg.self_collect ? "collect" : "ship",
     line1: values.line1 ?? "", line2: values.line2 ?? "", postalCode: values.postalCode ?? "", note: values.note ?? "",

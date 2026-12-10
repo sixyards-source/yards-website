@@ -2,12 +2,12 @@
 import Admin from "../../layouts/Admin.astro";
 import { env } from "cloudflare:workers";
 import { adminPost, savePost, deletePost } from "@sy/db";
-import { z } from "@sy/shared";
+import { z, isId } from "@sy/shared";
 import { guard, form } from "../../lib/guard.ts";
 const g = guard(Astro, "content.write"); if (g) return g;
 const idParam = Astro.params.id ?? "";
 const isNew = idParam === "new";
-if (!isNew && !/^[0-9A-Z]{26}$/.test(idParam)) return new Response("Not found", { status: 404 });
+if (!isNew && !isId(idParam)) return new Response("Not found", { status: 404 });
 const post = isNew ? null : await adminPost(env.DB, idParam);
 if (!isNew && !post) return new Response("Not found", { status: 404 });
 let error: string | null = null;

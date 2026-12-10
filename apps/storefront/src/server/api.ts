@@ -1,10 +1,10 @@
 import { Hono } from "hono";
+import { isId } from "@sy/shared";
 import { wishlistAdd, wishlistIds, wishlistRemove, type Db } from "@sy/db";
 import { auth } from "./auth.ts";
 import { currentCustomer } from "./session.ts";
 
 export type Bindings = Env;
-const ID = /^[0-9A-Z]{26}$/;
 
 /** Same-origin JSON API under /api. No CORS headers on purpose. */
 export const api = new Hono<{ Bindings: Bindings }>().basePath("/api");
@@ -29,8 +29,8 @@ api.post("/wishlist", async (c) => {
   const me = await currentCustomer(db, c.req.raw);
   if (!me) return c.json({ error: "unauthenticated" }, 401);
   const body = await c.req.json<{ add?: unknown; remove?: unknown }>().catch(() => ({}) as { add?: unknown; remove?: unknown });
-  const add = Array.isArray(body.add) ? body.add.filter((x): x is string => typeof x === "string" && ID.test(x)).slice(0, 100) : [];
-  const remove = typeof body.remove === "string" && ID.test(body.remove) ? body.remove : null;
+  const add = Array.isArray(body.add) ? body.add.filter((x): x is string => typeof x === "string" && isId(x)).slice(0, 100) : [];
+  const remove = typeof body.remove === "string" && isId(body.remove) ? body.remove : null;
   if (add.length) await wishlistAdd(db, me.id, add);
   if (remove) await wishlistRemove(db, me.id, remove);
   return c.json({ ids: await wishlistIds(db, me.id) });

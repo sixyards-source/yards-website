@@ -1,6 +1,6 @@
 /** Route guards and small form helpers for admin pages. */
 import type { AstroGlobal } from "astro";
-import { can, STEP_UP, type Action } from "@sy/shared";
+import { can, dmy as sharedDmy, STEP_UP, type Action } from "@sy/shared";
 
 /** Returns a Response to send instead of the page when the staff member may not do `action`. */
 export function guard(Astro: AstroGlobal, action: Action): Response | null {
@@ -52,19 +52,8 @@ export const errText = (e: unknown): string => {
   return map[code] ?? "Something went wrong. Nothing was changed.";
 };
 
-export const dmy = (iso: string | null | undefined): string => {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const p = (n: number) => String(n).padStart(2, "0");
-  const sg = new Date(d.getTime() + 8 * 3600_000); // Singapore time
-  return `${p(sg.getUTCDate())}-${p(sg.getUTCMonth() + 1)}-${sg.getUTCFullYear()} ${p(sg.getUTCHours())}:${p(sg.getUTCMinutes())}`;
-};
+export const dmy = (iso: string | null | undefined): string => sharedDmy(iso, true, " ");
 
 export const mask = (s: string): string => (s.length <= 4 ? "••••" : `${"•".repeat(Math.max(0, s.length - 4))}${s.slice(-4)}`);
 
-/** HMAC key for phone lookups. Required in production (set as a Worker secret); a fixed dev key elsewhere. */
-export function phoneKey(env: { ENVIRONMENT: string; PHONE_HASH_KEY?: string | undefined }): string {
-  if (env.PHONE_HASH_KEY) return env.PHONE_HASH_KEY;
-  if (env.ENVIRONMENT === "production") throw new Error("PHONE_HASH_KEY missing");
-  return "dev-only-phone-key";
-}
+export { phoneKey } from "@sy/shared";

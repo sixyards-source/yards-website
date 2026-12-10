@@ -49,3 +49,6 @@ Created: D1 `sy-staging` and `sy-prod` (APAC), R2 `sy-photos-{staging,prod}` and
 
 ## Gaps closed (10-12-2026)
 Routes for the three hostnames; alert vars and a deploy-time `ALERTS` binding (only when `ALERT_TO` is set); Access vars passed at deploy; owner wording is now settings-driven (business details, delivery promise, DPO, story) with an admin Launch checklist; unused exports removed; refunds are guarded in the database (migration 0005) against racing over-refunds; every storefront page checked at 390 and 1280 px (no horizontal overflow). Local dev servers now pass `--local-upstream` (otherwise wrangler rewrites the host to the route and passkeys fail). Known minor: finance gross margin counts cost of goods again for returned pieces; revisit if returns become common.
+
+## Refactor and hardening pass (10-12-2026)
+Shared `dmy`, `phoneKey`, id and R2-key patterns and a safe path decoder now live in `@sy/shared` (duplicates removed from both apps). Fixed: a malformed `%` in `/img/…` threw a 500; challenge-creating auth endpoints are rate limited per client; migration 0006 adds indexes for review, return, enquiry, rate-limit, outbox and challenge lookups. No dependencies were unused (`@astrojs/check` and `@types/node` are used by scripts and tests).

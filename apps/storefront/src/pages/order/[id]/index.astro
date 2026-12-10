@@ -3,12 +3,12 @@ import Shop from "../../../layouts/Shop.astro";
 import { db, settings } from "../../../lib/data.ts";
 import { dmy, ORDER_LABEL, ORDER_BADGE, message } from "../../../lib/format.ts";
 import { orderSummary, orderEvents, requestReturn, createReview, canReview, rateLimit, OrderError } from "@sy/db";
-import { formatSGD, cents, reviewInput, z, inspectWebp, randomId } from "@sy/shared";
+import { isId, formatSGD, cents, reviewInput, z, inspectWebp, randomId } from "@sy/shared";
 import { env } from "cloudflare:workers";
 import { clientKey } from "../../../server/session.ts";
 
 const id = Astro.params.id ?? "";
-if (!/^[0-9A-Z]{26}$/.test(id)) return new Response(null, { status: 404 });
+if (!isId(id)) return new Response(null, { status: 404 });
 const me = Astro.locals.customer;
 const cfg = await settings();
 let error: string | null = message(Astro.url).error;

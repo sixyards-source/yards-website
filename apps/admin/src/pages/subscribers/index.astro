@@ -2,11 +2,12 @@
 import Admin from "../../layouts/Admin.astro";
 import { env } from "cloudflare:workers";
 import { listSubscribers, removeSubscriber } from "@sy/db";
+import { isId } from "@sy/shared";
 import { guard, form, dmy } from "../../lib/guard.ts";
 const g = guard(Astro, "customers.pii.read"); if (g) return g;
 if (Astro.request.method === "POST") {
   const f = await form(Astro.request);
-  if (/^[0-9A-Z]{26}$/.test(f.id ?? "")) await removeSubscriber(env.DB, Astro.locals.staff.id, f.id!);
+  if (isId(f.id)) await removeSubscriber(env.DB, Astro.locals.staff.id, f.id!);
   return Astro.redirect("/subscribers?ok=removed", 303);
 }
 const rows = await listSubscribers(env.DB);

@@ -10,10 +10,10 @@ import {
 import { readCookie, checkIdClaims, type IdClaims } from "@sy/shared";
 import {
   createCustomer, createSession, endSession, endAllSessions, putChallenge, takeChallenge, addPasskey, getPasskey, bumpPasskey,
-  customerByGoogle, linkGoogle, recordConsent, removePasskey, type Db,
+  customerByGoogle, linkGoogle, recordConsent, removePasskey, rateLimit, type Db,
 } from "@sy/db";
 import {
-  currentCustomer, sessionSetCookie, sessionClearCookie, challengeCookie, challengeSetCookie, challengeClearCookie, sessionCookie,
+  clientKey, currentCustomer, sessionSetCookie, sessionClearCookie, challengeCookie, challengeSetCookie, challengeClearCookie, sessionCookie,
 } from "./session.ts";
 
 type Env = { Bindings: CloudflareEnv };
@@ -30,6 +30,15 @@ async function signIn(c: Context<Env>, customerId: string) {
 }
 
 export const auth = new Hono<Env>();
+
+/** Each options/start call writes a challenge row, so unauthenticated callers are limited per client (hashed IP). */
+auth.use("/passkey/register/options", async (c, next) => limited(c, next, "reg", 20));
+auth.use("/passkey/login/options", async (c, next) => limited(c, next, "login", 40));
+auth.use("/google/start", async (c, next) => limited(c, next, "google", 20));
+async function limited(c: Context<Env>, next: () => Promise<void>, name: string, max: number) {
+  if (!(await rateLimit(db(c), `auth:${name}:${await clientKey(c.req.raw)}`, max, 600))) return c.json({ error: "rate_limited" }, 429);
+  await next();
+}
 
 // ───────── Passkeys ─────────
 auth.post("/passkey/register/options", async (c) => {

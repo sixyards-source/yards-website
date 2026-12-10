@@ -1,10 +1,10 @@
-/** Same-origin photo delivery from R2 with edge caching. Only public photo keys (p/...) are served. */
-const KEY = /^p\/[0-9A-Z]{26}\/[0-9A-Z]{26}\.webp$/;
+import { PHOTO_KEY_RE, decodePath } from "@sy/shared";
 
+/** Same-origin photo delivery from R2 with edge caching. Only public photo keys (p/...) are served. */
 export async function servePhoto(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
-  const key = decodeURIComponent(url.pathname.slice("/img/".length));
-  if (!KEY.test(key) || request.method !== "GET") return new Response("Not found", { status: 404 });
+  const key = decodePath(url.pathname.slice("/img/".length));
+  if (!PHOTO_KEY_RE.test(key) || request.method !== "GET") return new Response("Not found", { status: 404 });
   const cache = caches.default;
   const hit = await cache.match(request);
   if (hit) return hit;

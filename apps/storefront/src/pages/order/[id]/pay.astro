@@ -4,11 +4,11 @@ import { db, settings } from "../../../lib/data.ts";
 import { dmy } from "../../../lib/format.ts";
 import { orderSummary, markCustomerPaid, rateLimit } from "@sy/db";
 import { clientKey } from "../../../server/session.ts";
-import { buildPayNowPayload, qrPath, formatSGD, cents, type PayNowProxy } from "@sy/shared";
+import { isId, buildPayNowPayload, qrPath, formatSGD, cents, type PayNowProxy } from "@sy/shared";
 import { env } from "cloudflare:workers";
 
 const id = Astro.params.id ?? "";
-if (!/^[0-9A-Z]{26}$/.test(id)) return new Response(null, { status: 404 });
+if (!isId(id)) return new Response(null, { status: 404 });
 
 if (Astro.request.method === "POST") {
   const fd = await Astro.request.formData();

@@ -1,5 +1,6 @@
 /** Input schemas. Every route validates with these; unknown fields are rejected (.strict()). */
 import { z } from "zod";
+import { ID_RE } from "./ids.ts";
 
 const text = (max: number) => z.string().trim().max(max);
 const line = (min: number, max: number) => z.string().trim().min(min).max(max).regex(/^\P{Cc}*$/u, "No control characters");
@@ -46,7 +47,7 @@ export type SareePrivateInput = z.infer<typeof sareePrivateInput>;
 
 
 export const checkoutInput = z.object({
-  items: z.array(z.string().regex(/^[0-9A-Z]{26}$/)).min(1).max(10),
+  items: z.array(z.string().regex(ID_RE)).min(1).max(10),
   name: line(1, 120),
   phone: sgPhone,
   delivery: z.enum(["ship", "collect"]).default("ship"),
@@ -79,7 +80,7 @@ export const addressInput = z.object({
 
 export const enquiryInput = z.object({
   kind: z.enum(["saree", "appointment", "general"]),
-  sareeId: z.string().regex(/^[0-9A-Z]{26}$/).optional(),
+  sareeId: z.string().regex(ID_RE).optional(),
   name: line(1, 120),
   phone: sgPhone,
   message: line(1, 1000),

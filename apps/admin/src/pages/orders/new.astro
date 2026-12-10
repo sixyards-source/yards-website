@@ -2,7 +2,7 @@
 import Admin from "../../layouts/Admin.astro";
 import { env } from "cloudflare:workers";
 import { createOrder, listAdmin, activeHolds } from "@sy/db";
-import { sgPhone, postalCode, formatSGD, cents } from "@sy/shared";
+import { sgPhone, postalCode, formatSGD, cents, isId } from "@sy/shared";
 import { guard, errText, phoneKey } from "../../lib/guard.ts";
 const g = guard(Astro, "orders.write"); if (g) return g;
 let error: string | null = null;
@@ -10,7 +10,7 @@ let f: Record<string, string> = {};
 if (Astro.request.method === "POST") {
   const fd = await Astro.request.formData();
   f = Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === "string")) as Record<string, string>;
-  const items = fd.getAll("items").filter((v): v is string => typeof v === "string" && /^[0-9A-Z]{26}$/.test(v));
+  const items = fd.getAll("items").filter((v): v is string => isId(v));
   const phone = sgPhone.safeParse(f.phone ?? "");
   const ship = f.delivery !== "collect";
   const pc = postalCode.safeParse(f.postalCode ?? "");
