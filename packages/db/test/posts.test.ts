@@ -7,6 +7,7 @@ const draft = { title: "Why Banarasi?", summary: "s", body: "## Heading\n\nText"
 describe("stories", () => {
   it("hides drafts from the public, publishes with a unique slug", async () => {
     const db = seededDb();
+    db.raw.exec("DELETE FROM posts"); // the dev seed ships one demo story
     const a = await savePost(db, "staff:x", null, draft);
     expect(await publishedPosts(db)).toHaveLength(0);
     expect(await postBySlug(db, "why-banarasi")).toBeNull();
