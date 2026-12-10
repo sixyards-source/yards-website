@@ -12,7 +12,7 @@ Legend: done, partial, todo. Control ids follow the master prompt §4.
 | S10 | Generic errors with request id | done | API `onError`; no stack traces to clients |
 | S11 | CSRF | done | Origin + Sec-Fetch-Site check in worker and middleware; Astro `checkOrigin`; e2e checks cross-site POST = 403 |
 | S12 | Idempotency keys | done | checkout key, unique in D1 |
-| S13 | Rate limits | done | D1 buckets keyed by hashed IP: checkout, tracking, enquiries, order actions, auth |
+| S13 | Rate limits | done | D1 buckets keyed by hashed IP: checkout, tracking, enquiries, newsletter, order actions, auth |
 | S14 | Money in integer cents, server pricing | done | prices read from D1 at order time; DB CHECK on totals |
 | S15 | Append-only tables | done | triggers on audit, order/stock events, payments; hash-chained audit |
 | S16 | Leak test | done | DB column test + e2e crawler for cost/floor/PII markers |

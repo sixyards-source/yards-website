@@ -1,0 +1,33 @@
+---
+import Shop from "../layouts/Shop.astro";
+import { db } from "../lib/data.ts";
+import { subscribe, rateLimit, CONSENT_VERSION } from "@sy/db";
+import { subscribeInput } from "@sy/shared";
+import { clientKey } from "../server/session.ts";
+
+if (Astro.request.method !== "POST") return Astro.redirect("/", 303);
+const fd = await Astro.request.formData();
+const backRaw = String(fd.get("back") ?? "/");
+const back = /^\/[a-z0-9/-]{0,120}$/.test(backRaw) ? backRaw : "/";
+const parsed = subscribeInput.safeParse({
+  email: fd.get("email"),
+  interests: fd.getAll("interests"),
+  consent: fd.get("consent") === "1",
+});
+let error: string;
+if (!(await rateLimit(db(), `subscribe:${await clientKey(Astro.request)}`, 5, 3600))) error = "Too many tries. Please wait a while.";
+else if (!parsed.success) error = "Enter a valid email address and tick the box to subscribe.";
+else {
+  await subscribe(db(), parsed.data.email, parsed.data.interests, CONSENT_VERSION);
+  return Astro.redirect(`${back}?ok=subscribed#news`, 303);
+}
+Astro.response.status = 400;
+Astro.response.headers.set("cache-control", "private, no-store");
+---
+<Shop title="Not subscribed" description="Newsletter signup." noindex>
+  <div class="container section">
+    <h1>Not subscribed</h1>
+    <p class="notice notice-error" role="alert">{error}</p>
+    <p><a class="btn btn-outline" href={back}>Go back</a></p>
+  </div>
+</Shop>

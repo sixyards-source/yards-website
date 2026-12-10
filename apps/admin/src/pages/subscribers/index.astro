@@ -1,0 +1,26 @@
+---
+import Admin from "../../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { listSubscribers, removeSubscriber } from "@sy/db";
+import { guard, form, dmy } from "../../lib/guard.ts";
+const g = guard(Astro, "customers.pii.read"); if (g) return g;
+if (Astro.request.method === "POST") {
+  const f = await form(Astro.request);
+  if (/^[0-9A-Z]{26}$/.test(f.id ?? "")) await removeSubscriber(env.DB, Astro.locals.staff.id, f.id!);
+  return Astro.redirect("/subscribers?ok=removed", 303);
+}
+const rows = await listSubscribers(env.DB);
+const LABEL: Record<string, string> = { new_arrivals: "New arrivals", events: "Events", pop_ups: "Pop-ups" };
+---
+<Admin title="Newsletter signups">
+  <p class="muted">Emails collected with consent. Nothing is sent from the site yet; export the list when you set up sending. Remove someone when they ask.</p>
+  <p class="actions"><a class="btn outline" href="/subscribers/export">Download CSV</a></p>
+  <table>
+    <thead><tr><th>Email</th><th>Interests</th><th>Joined</th><th></th></tr></thead>
+    <tbody>{rows.map((r) => (
+      <tr><td>{r.email}</td><td>{(JSON.parse(r.interests) as string[]).map((i) => LABEL[i] ?? i).join(", ") || "—"}</td><td>{dmy(r.createdAt)}</td>
+        <td><form method="post"><input type="hidden" name="id" value={r.id} /><button class="btn outline danger" type="submit" data-confirm="Remove this email?">Remove</button></form></td></tr>
+    ))}</tbody>
+  </table>
+  {rows.length === 0 && <p class="muted">No signups yet.</p>}
+</Admin>

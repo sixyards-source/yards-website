@@ -3,6 +3,8 @@ import { env } from "cloudflare:workers";
 import Base from "../layouts/Base.astro";
 import Shop from "../layouts/Shop.astro";
 import ComingSoon from "../components/ComingSoon.astro";
+import NewsletterForm from "../components/NewsletterForm.astro";
+import { message } from "../lib/format.ts";
 import ProductCard from "../components/ProductCard.astro";
 import Photo from "../components/Photo.astro";
 import { db, facets, settings } from "../lib/data.ts";
@@ -11,6 +13,7 @@ import { latestSarees, getBlock, type Banner, type InstagramBlock } from "@sy/db
 const launched = env.LAUNCHED === "true";
 const [latest, FILTERS, cfg] = launched ? await Promise.all([latestSarees(db(), 8), facets(), settings()]) : [[], null, null];
 const hero = latest[0];
+const subscribed = message(Astro.url).ok;
 const [banner, insta] = launched ? await Promise.all([getBlock<Banner>(db(), "banner"), getBlock<InstagramBlock>(db(), "instagram")]) : [null, null];
 const posts = (insta?.posts ?? []).filter((p) => /^https:\/\/www\.instagram\.com\/(p|reel)\/[A-Za-z0-9_-]+\/?$/.test(p.url)).slice(0, 6);
 const safeLink = (l: string) => (/^\/[a-z0-9/?=&-]*$/i.test(l) ? l : null);
@@ -72,6 +75,12 @@ const q = (key: string, v: string) => `/shop?${new URLSearchParams({ [key]: v })
         <ul class="plain chips">{posts.map((p) => <li><a class="chip" href={p.url} rel="noopener noreferrer">{p.caption || "View post"}</a>{p.sareeSlug && <> · <a href={`/saree/${p.sareeSlug}`}>See the saree</a></>}</li>)}</ul>
       </section>
     )}
+
+    <section class="container section" id="news" aria-labelledby="news-h">
+      <h2 id="news-h">Be the first to know</h2>
+      {subscribed && <p class="notice" role="status">{subscribed}</p>}
+      <NewsletterForm id="home" back="/" />
+    </section>
 
     <section class="container section story">
       <Photo label="Owner photo (to be supplied)" wide />

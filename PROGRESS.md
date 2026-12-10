@@ -28,5 +28,9 @@ Live site: still Coming soon (unchanged). Everything below runs locally (Minifla
 - CI: typecheck, lint, unit, both e2e suites, audit, SBOM, gitleaks, Semgrep, osv-scanner, ZAP baseline
 - Docs: `docs/PDPA.md`, `docs/OWNER_GUIDE.md`, `docs/runbooks/restore-drill.md`, `scripts/provision.md`, `scripts/load.mjs` (local: 200 req, p95 89 ms, 0 errors)
 
+## Extras from the Chithra Looms study: done
+- Newsletter signup (stored with consent) + admin list/CSV, quick Add to bag on cards, second photo on hover, more sort options (name A–Z/Z–A, oldest), result count, product trust strip, optional showroom address/hours (Settings)
+- Not copied: video shopping, international shipping, gift cards, blog and weave sub-menus (need owner content/decisions)
+
 ## Before launch (STOP points)
 Owner theme pick; real photos/captions; D1 business registration, D2 PayNow account; secrets + token + provisioning; S$1 real PayNow test; restore drill on staging; independent pentest; then `LAUNCHED=true`.

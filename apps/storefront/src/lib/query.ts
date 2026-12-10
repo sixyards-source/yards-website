@@ -11,7 +11,7 @@ export interface ShopQuery {
   page: number;
 }
 
-const SORTS: readonly Sort[] = ["newest", "price-asc", "price-desc"];
+const SORTS: readonly Sort[] = ["newest", "oldest", "price-asc", "price-desc", "title-asc", "title-desc"];
 export const PAGE_SIZE = 12;
 
 export function parseQuery(params: URLSearchParams, facets: Facets): ShopQuery {

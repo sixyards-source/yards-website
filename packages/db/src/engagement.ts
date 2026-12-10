@@ -125,3 +125,22 @@ export const toCsv = (rows: Record<string, string | number>[]): string => {
   const cols = Object.keys(first);
   return [cols.join(","), ...rows.map((r) => cols.map((c) => csvCell(r[c] ?? "")).join(","))].join("\n");
 };
+
+// ───────── Newsletter (stored only; no sender yet) ─────────
+const SQL_SUBSCRIBE = `INSERT INTO subscribers (id, email, interests, consent_version) VALUES (?1, ?2, ?3, ?4)
+  ON CONFLICT(email) DO UPDATE SET interests = ?3, consent_version = ?4, unsubscribed_at = NULL`;
+
+/** Idempotent: signing up twice just updates interests. Does not reveal whether the address was already known. */
+export async function subscribe(db: Db, email: string, interests: string[], consentVersion: string): Promise<void> {
+  await db.prepare(SQL_SUBSCRIBE).bind(randomId(), email, JSON.stringify([...new Set(interests)]), consentVersion).run();
+}
+
+export async function listSubscribers(db: Db) {
+  return (await db.prepare(`SELECT id, email, interests, created_at AS createdAt, unsubscribed_at AS unsubscribedAt FROM subscribers ORDER BY created_at DESC LIMIT 5000`)
+    .all<{ id: string; email: string; interests: string; createdAt: string; unsubscribedAt: string | null }>()).results;
+}
+
+export async function removeSubscriber(db: Db, actor: string, id: string): Promise<void> {
+  await db.prepare("DELETE FROM subscribers WHERE id = ?").bind(id).run();
+  await audit(db, { actor, action: "subscriber.remove", target: id });
+}

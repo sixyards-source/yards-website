@@ -10,6 +10,13 @@ const wa = cfg.whatsapp.replace(/\D/g, "");
 <Content title="Contact" description="Contact Six Yards by Shraddha on WhatsApp or Instagram, or book a viewing." draft={false}>
   <p>The quickest way to reach us is WhatsApp.</p>
   <p><a class="btn" href={`https://wa.me/${wa}`}>WhatsApp us</a> <a class="btn btn-outline" href={`https://www.instagram.com/${cfg.instagram}/`}>Instagram</a></p>
+  {(cfg.address || cfg.hours) && (
+    <>
+      <h2>Visit us</h2>
+      {cfg.address && <p class="showroom">{cfg.address}</p>}
+      {cfg.hours && <p class="showroom small muted">{cfg.hours}</p>}
+    </>
+  )}
   {ok && <p class="notice" role="status" id="ask">{ok}</p>}
   <h2>Send us a message</h2>
   <EnquiryForm kind="general" back="/contact" id="gen" />

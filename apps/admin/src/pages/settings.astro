@@ -14,6 +14,8 @@ const LABELS: Record<SettingKey, [string, string]> = {
   paynow_merchant_name: ["PayNow name", "Shown in the QR, up to 25 characters."],
   whatsapp: ["WhatsApp number", "+65…"],
   instagram: ["Instagram handle", "Without @."],
+  address: ["Showroom address", "Shown on the Contact page when filled. Leave empty to hide. Up to 200 characters."],
+  hours: ["Viewing hours", "e.g. By appointment, Sat 10am–5pm. Leave empty to hide."],
 };
 const LIMITS: Partial<Record<SettingKey, [number, number]>> = { hold_minutes: [15, 2880], shipping_cents: [0, 5000], returns_window_days: [0, 60], retention_order_years: [1, 10], retention_inactive_years: [1, 10] };
 let error: string | null = null;
@@ -30,7 +32,7 @@ if (Astro.request.method === "POST") {
         await setSetting(env.DB, key, n);
       } else {
         const v = (f[key] ?? "").trim();
-        const ok = key === "whatsapp" ? /^\+65[3689]\d{7}$/.test(v) : key === "instagram" ? /^[a-z0-9._]{1,30}$/.test(v) : /^[A-Z0-9 .&'-]{1,25}$/i.test(v);
+        const ok = key === "address" || key === "hours" ? v.length <= 200 && !/[<>]/.test(v) : key === "whatsapp" ? /^\+65[3689]\d{7}$/.test(v) : key === "instagram" ? /^[a-z0-9._]{1,30}$/.test(v) : /^[A-Z0-9 .&'-]{1,25}$/i.test(v);
         if (!ok) throw new Error(`Check ${LABELS[key][0]}.`);
         await setSetting(env.DB, key, v);
       }

@@ -1,0 +1,19 @@
+---
+/** Email signup (stored with consent; we send nothing until an email sender is set up). */
+interface Props { id: string; back?: string }
+const { id, back = "/" } = Astro.props;
+---
+<form class="newsletter" method="post" action="/subscribe">
+  <input type="hidden" name="back" value={back} />
+  <label for={`${id}-email`}>Email address</label>
+  <input id={`${id}-email`} name="email" type="email" autocomplete="email" required maxlength="254" />
+  <fieldset>
+    <legend class="visually-hidden">What would you like to hear about?</legend>
+    <label class="check"><input type="checkbox" name="interests" value="new_arrivals" checked /><span>New arrivals</span></label>
+    <label class="check"><input type="checkbox" name="interests" value="events" /><span>Events</span></label>
+    <label class="check"><input type="checkbox" name="interests" value="pop_ups" /><span>Pop-ups</span></label>
+  </fieldset>
+  <label class="check"><input type="checkbox" name="consent" value="1" required /><span>I agree to receive news from Six Yards. See the <a href="/privacy">privacy notice</a>.</span></label>
+  <button class="btn" type="submit">Subscribe</button>
+  <p class="small muted">Emails start once our email sending is set up. Ask us any time and we will remove you.</p>
+</form>

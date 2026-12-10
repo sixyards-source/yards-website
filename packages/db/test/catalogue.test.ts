@@ -23,6 +23,31 @@ describe("public catalogue", () => {
     expect(cheap.items.every((s) => s.price <= 9999 && s.status === "available")).toBe(true);
   });
 
+  it("sorts by title and by oldest, available pieces first", async () => {
+    const db = seededDb();
+    const avail = { ...base, availableOnly: true, limit: 100 };
+    const az = (await listSarees(db, { ...avail, sort: "title-asc" })).items.map((s) => s.title.toLowerCase());
+    expect(az).toEqual([...az].sort());
+    const za = (await listSarees(db, { ...avail, sort: "title-desc" })).items.map((s) => s.title.toLowerCase());
+    expect(za).toEqual([...za].sort().reverse());
+    const old = (await listSarees(db, { ...avail, sort: "oldest" })).items.map((s) => s.addedAt);
+    expect(old).toEqual([...old].sort());
+  });
+
+  it("exposes a second photo only when one exists", async () => {
+    const db = seededDb();
+    const id = "DEMO0000000000000000000001";
+    const add = (n: number) => db.raw.prepare("INSERT INTO photos (id, saree_id, key, alt, width, height, bytes, sort) VALUES (?, ?, ?, '', 800, 1000, 100, ?)")
+      .run(`PH${n}`.padEnd(26, "0"), id, `p/${id}/${`PH${n}`.padEnd(26, "0")}.webp`, n);
+    add(1);
+    let s = (await listSarees(db, { ...base, limit: 100 })).items.find((x) => x.id === id)!;
+    expect(s.cover).not.toBeNull();
+    expect(s.cover2).toBeNull();
+    add(2);
+    s = (await listSarees(db, { ...base, limit: 100 })).items.find((x) => x.id === id)!;
+    expect(s.cover2?.key).toContain("PH2");
+  });
+
   it("sorts by price", async () => {
     const db = seededDb();
     const r = await listSarees(db, { ...base, sort: "price-asc", availableOnly: true, limit: 100 });

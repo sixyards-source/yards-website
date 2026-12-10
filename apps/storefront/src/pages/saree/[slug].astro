@@ -86,6 +86,12 @@ Astro.response.headers.set("cache-control", "public, max-age=60");
         )}
       </div>
 
+      <ul class="trust" aria-label="Why shop with us">
+        <li>One of a kind</li>
+        <li>Pay by PayNow</li>
+        <li>{cfg.shipping_cents === 0 ? "Free shipping in Singapore" : "Delivery in Singapore"}</li>
+        <li>Help on WhatsApp</li>
+      </ul>
       <p class="notice"><Icon name="truck" /><span>Free shipping in Singapore. Usually delivered in 2–3 working days after payment is confirmed (to be confirmed by the owner).</span></p>
       <p class="notice"><Icon name="lock" /><span>Pay by PayNow. Reserving holds this saree for you while you pay.</span></p>
 

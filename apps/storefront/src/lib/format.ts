@@ -30,6 +30,7 @@ export const MESSAGES: Record<string, string> = {
   open_orders: "You have orders in progress. You can delete your account once they are complete.", too_many: "Too many tries. Please wait a few minutes.",
   not_found: "We could not find that order. Check the order number and phone number.", return_sent: "Return request sent. We will reply on WhatsApp.",
   review_sent: "Thank you. Your review will appear after a quick check.",
+  subscribed: "Thank you. You are on the list.",
   return_failed: "Your return request was not sent. Check the reason and photos, or message us on WhatsApp.",
 };
 export const message = (url: URL): { ok: string | null; error: string | null } => ({

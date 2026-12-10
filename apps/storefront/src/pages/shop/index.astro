@@ -36,6 +36,9 @@ Astro.response.headers.set("cache-control", "public, max-age=60");
             <option value="newest" selected={query.sort === "newest"}>Newest first</option>
             <option value="price-asc" selected={query.sort === "price-asc"}>Price: low to high</option>
             <option value="price-desc" selected={query.sort === "price-desc"}>Price: high to low</option>
+            <option value="title-asc" selected={query.sort === "title-asc"}>Name: A to Z</option>
+            <option value="title-desc" selected={query.sort === "title-desc"}>Name: Z to A</option>
+            <option value="oldest" selected={query.sort === "oldest"}>Oldest first</option>
           </select>
           <noscript><button class="btn btn-outline" type="submit">Sort</button></noscript>
         </form>

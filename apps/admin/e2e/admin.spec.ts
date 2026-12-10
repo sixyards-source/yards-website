@@ -18,7 +18,7 @@ test("pages render with no console errors and no serious a11y issues", async ({ 
   const errors: string[] = [];
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await as(page, "owner");
-  for (const path of ["/", "/inventory", "/inventory/DEMO0000000000000000000001", "/orders", "/orders/new", "/holds", "/customers", "/enquiries", "/reviews", "/content", "/audit"]) {
+  for (const path of ["/", "/inventory", "/inventory/DEMO0000000000000000000001", "/orders", "/orders/new", "/holds", "/customers", "/subscribers", "/enquiries", "/reviews", "/content", "/audit"]) {
     const res = await page.goto(path);
     expect(res?.status(), path).toBe(200);
     expect(res?.headers()["x-robots-tag"]).toContain("noindex");

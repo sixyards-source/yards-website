@@ -43,6 +43,7 @@ export interface Saree {
   location: Location;
   addedAt: string;
   cover: Photo | null;
+  cover2: Photo | null;
 }
 
 export interface Photo {
@@ -59,7 +60,9 @@ export const PUBLIC_COLUMNS = `s.id, s.sku, s.slug, s.title, s.story, s.type, s.
   s.body_colour, s.border_colour, s.design, s.occasion, s.zari, s.blouse, s.length_cm, s.weight_g,
   s.price_cents, s.status, s.location, s.published_at,
   (SELECT json_object('key', p.key, 'alt', p.alt, 'width', p.width, 'height', p.height)
-     FROM photos p WHERE p.saree_id = s.id ORDER BY p.sort, p.created_at LIMIT 1) AS cover`;
+     FROM photos p WHERE p.saree_id = s.id ORDER BY p.sort, p.created_at LIMIT 1) AS cover,
+  (SELECT json_object('key', p.key, 'alt', p.alt, 'width', p.width, 'height', p.height)
+     FROM photos p WHERE p.saree_id = s.id ORDER BY p.sort, p.created_at LIMIT 1 OFFSET 1) AS cover2`;
 
 const PUBLIC_WHERE = `s.status IN ('available','reserved','sold','coming_soon') AND s.published_at IS NOT NULL`;
 
@@ -67,7 +70,7 @@ interface Row {
   id: string; sku: string; slug: string; title: string; story: string; type: string; fabric: string;
   weave: string; origin: string; body_colour: string; border_colour: string; design: string;
   occasion: string; zari: string; blouse: string; length_cm: number; weight_g: number | null;
-  price_cents: number; status: PublicStatus; location: Location; published_at: string; cover: string | null;
+  price_cents: number; status: PublicStatus; location: Location; published_at: string; cover: string | null; cover2: string | null;
 }
 
 const toSaree = (r: Row): Saree => ({
@@ -77,9 +80,10 @@ const toSaree = (r: Row): Saree => ({
   lengthM: r.length_cm / 100, weightG: r.weight_g, price: r.price_cents as Cents,
   status: r.status, location: r.location, addedAt: r.published_at.slice(0, 10),
   cover: r.cover ? (JSON.parse(r.cover) as Photo) : null,
+  cover2: r.cover2 ? (JSON.parse(r.cover2) as Photo) : null,
 });
 
-export type Sort = "newest" | "price-asc" | "price-desc";
+export type Sort = "newest" | "oldest" | "price-asc" | "price-desc" | "title-asc" | "title-desc";
 export interface ListQuery {
   filters: Partial<Record<FilterKey, string[]>>;
   minCents: number | null;
@@ -113,6 +117,9 @@ const LIST_SQL = `
 const ORDER_SQL = `ORDER BY CASE s.status WHEN 'available' THEN 0 WHEN 'reserved' THEN 1 WHEN 'coming_soon' THEN 2 ELSE 3 END,
   CASE WHEN ?13 = 'price-asc' THEN s.price_cents END ASC,
   CASE WHEN ?13 = 'price-desc' THEN s.price_cents END DESC,
+  CASE WHEN ?13 = 'title-asc' THEN lower(s.title) END ASC,
+  CASE WHEN ?13 = 'title-desc' THEN lower(s.title) END DESC,
+  CASE WHEN ?13 = 'oldest' THEN s.published_at END ASC,
   s.published_at DESC, s.id`;
 
 const SQL_LIST_ROWS = `SELECT ${PUBLIC_COLUMNS} ${LIST_SQL} ${ORDER_SQL} LIMIT ?14 OFFSET ?15`;

@@ -116,3 +116,10 @@ export function fieldErrors(err: z.ZodError): Record<string, string> {
 }
 
 export { z };
+
+export const NEWSLETTER_INTERESTS = ["new_arrivals", "events", "pop_ups"] as const;
+export const subscribeInput = z.object({
+  email: z.string().trim().toLowerCase().max(254).email("Enter a valid email address"),
+  interests: z.array(z.enum(NEWSLETTER_INTERESTS)).max(3).default([]),
+  consent: z.literal(true, { error: "Please tick the box to subscribe" }),
+}).strict();

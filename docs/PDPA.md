@@ -9,6 +9,7 @@
 | Consents (version, time) | `consents` | Prove consent (terms, newsletter) | With the account |
 | Enquiries: name, phone, message | `enquiries` | Reply to the question | 1 year (owner to confirm) |
 | Return photos | private R2 `r/…` | Assess a return | Until the return closes + 90 days |
+| Newsletter: email, interests, consent version | `subscribers` | News the person asked for (nothing sent yet) | Until they ask to be removed; unsubscribed rows deleted after 30 days |
 | Hashed IP buckets | `rate_limits` | Abuse protection | Expire within the hour |
 Retention is enforced by a daily cron purge (`packages/db/src/retention.ts`, 03:00 SGT): finished orders older than the order period are anonymised (invoices, payments and the audit log stay), accounts inactive past the limit are deleted unless they have open orders, answered enquiries older than 1 year are deleted, and return photos are deleted 90 days after the decision. Periods are the owner-editable settings (defaults above).
 

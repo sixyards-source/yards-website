@@ -11,6 +11,8 @@ export const SETTING_DEFAULTS = {
   paynow_merchant_name: "SIX YARDS",
   whatsapp: "+6565564354",
   instagram: "six.yard.stories",
+  address: "",
+  hours: "",
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

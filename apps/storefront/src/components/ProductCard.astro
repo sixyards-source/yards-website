@@ -5,18 +5,22 @@ import Badge from "./Badge.astro";
 import Photo from "./Photo.astro";
 import Icon from "./Icon.astro";
 import { imgUrl } from "../lib/data.ts";
+import { isReservable } from "@sy/shared";
 interface Props { saree: Saree; }
 const { saree } = Astro.props;
+const quick = isReservable(saree.status, saree.location);
 ---
 <article class:list={["card", { "is-sold": saree.status === "sold" }]} data-item data-id={saree.id} data-slug={saree.slug} data-title={saree.title} data-price={price(saree)} data-sku={saree.sku}>
   <a class="card-link" href={`/saree/${saree.slug}`}>
     <div class="card-media">
       <Photo label={`Photo: ${saree.sku}`} {...(saree.cover ? { src: imgUrl(saree.cover.key), alt: saree.cover.alt, width: saree.cover.width, height: saree.cover.height } : {})} />
+      {saree.cover2 && <img class="photo card-alt" src={imgUrl(saree.cover2.key)} alt="" width={saree.cover2.width} height={saree.cover2.height} loading="lazy" decoding="async" />}
       {saree.status !== "available" && <Badge status={saree.status} />}
     </div>
     <h3 class="card-title">{saree.title}</h3>
   </a>
   <p class="price">{price(saree)}</p>
+  {quick && <button class="btn btn-outline btn-sm card-add" type="button" data-add-bag="bag" aria-label={`Add ${saree.title} to bag`}>Add to bag</button>}
   <button class="icon-btn wish" type="button" data-wish={saree.slug} aria-pressed="false" aria-label={`Save ${saree.title} to wishlist`}>
     <Icon name="heart" />
   </button>

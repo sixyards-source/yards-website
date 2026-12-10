@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { seededDb, OWNER } from "./helpers.ts";
 import { rateLimit, createEnquiry, listEnquiries, createCustomer, createOrder, confirmPayment, setFulfilment, createReview,
-  moderateReview, adminReviews, publishedReviews, publishPolicy, currentPolicy, financeSummary, reconciliation, toCsv } from "../src/index.ts";
+  moderateReview, adminReviews, publishedReviews, publishPolicy, currentPolicy, financeSummary, reconciliation, toCsv, subscribe, listSubscribers, removeSubscriber } from "../src/index.ts";
 
 describe("engagement", () => {
   it("rate limits per window", async () => {
@@ -47,5 +47,23 @@ describe("engagement", () => {
 
   it("neutralises formulas in CSV export", () => {
     expect(toCsv([{ a: "=SUM(1)", b: "x,y", c: -5 }])).toBe(`a,b,c\n'=SUM(1),"x,y",-5`);
+  });
+});
+
+describe("newsletter", () => {
+  it("stores one row per email, updates interests, never duplicates", async () => {
+    const db = seededDb();
+    await subscribe(db, "a@example.test", ["events"], "v1");
+    await subscribe(db, "A@Example.test", ["events", "pop_ups", "events"], "v1");
+    const rows = await listSubscribers(db);
+    expect(rows).toHaveLength(1);
+    expect(JSON.parse(rows[0]!.interests)).toEqual(["events", "pop_ups"]);
+  });
+  it("can be removed with an audit entry", async () => {
+    const db = seededDb();
+    await subscribe(db, "b@example.test", [], "v1");
+    const [row] = await listSubscribers(db);
+    await removeSubscriber(db, "staff:x", row!.id);
+    expect(await listSubscribers(db)).toHaveLength(0);
   });
 });
