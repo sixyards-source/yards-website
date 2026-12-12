@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { seededDb, OWNER } from "./helpers.ts";
 import { rateLimit, createEnquiry, listEnquiries, createCustomer, createOrder, confirmPayment, setFulfilment, createReview,
-  moderateReview, adminReviews, publishedReviews, publishPolicy, currentPolicy, financeSummary, reconciliation, toCsv, subscribe, listSubscribers, removeSubscriber } from "../src/index.ts";
+  moderateReview, adminReviews, publishedReviews, publishPolicy, currentPolicy, financeSummary, reconciliation, requestReturn, decideReturn, receiveReturn, refund, toCsv, subscribe, listSubscribers, removeSubscriber } from "../src/index.ts";
 
 describe("engagement", () => {
   it("rate limits per window", async () => {
@@ -36,6 +36,24 @@ describe("engagement", () => {
     expect(f.received).toBeGreaterThan(0);
     expect(f.costOfGoods).toBe(Math.floor(f.received / 2));
     expect((await reconciliation(db, "2000-01-01", "2100-01-01"))).toHaveLength(1);
+  });
+
+  it("finance leaves out the cost of goods of fully refunded orders", async () => {
+    const db = seededDb();
+    const sid = "DEMO0000000000000000000002";
+    const o = await createOrder(db, "k", { items: [sid], name: "N", phone: "91234567", delivery: "collect", line1: "", line2: "", postalCode: "", note: "", idempotencyKey: null, customerId: null });
+    await confirmPayment(db, OWNER, o.id, { reference: "", reason: "" });
+    const before = await financeSummary(db, "2000-01-01", "2100-01-01");
+    expect(before.costOfGoods).toBeGreaterThan(0);
+    for (const s of ["packed", "shipped", "delivered"] as const) await setFulfilment(db, OWNER, o.id, s);
+    await requestReturn(db, null, o.id, "Colour differs", [], 7);
+    await decideReturn(db, OWNER, o.id, true);
+    await receiveReturn(db, OWNER, o.id);
+    await refund(db, OWNER, o.id, { amountCents: before.received, reference: "PN", reason: "Return", kind: "full" });
+    const after = await financeSummary(db, "2000-01-01", "2100-01-01");
+    expect(after.net).toBe(0);
+    expect(after.costOfGoods).toBe(0);
+    expect(after.grossMargin).toBe(0);
   });
 
   it("versions policies", async () => {

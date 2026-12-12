@@ -113,3 +113,12 @@ test("settings and team need step-up and keep one owner", async ({ page }) => {
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
 });
+
+test("admin pages do not scroll sideways on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await as(page, "owner");
+  for (const path of ["/", "/inventory", "/orders", "/orders/new", "/customers", "/content"]) {
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(1);
+  }
+});

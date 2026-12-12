@@ -52,3 +52,6 @@ Routes for the three hostnames; alert vars and a deploy-time `ALERTS` binding (o
 
 ## Refactor and hardening pass (10-12-2026)
 Shared `dmy`, `phoneKey`, id and R2-key patterns and a safe path decoder now live in `@sy/shared` (duplicates removed from both apps). Fixed: a malformed `%` in `/img/…` threw a 500; challenge-creating auth endpoints are rate limited per client; migration 0006 adds indexes for review, return, enquiry, rate-limit, outbox and challenge lookups. No dependencies were unused (`@astrojs/check` and `@types/node` are used by scripts and tests).
+
+## Follow-ups closed (12-12-2026)
+Finance cost of goods now counts once per paid order and skips fully refunded or reversed orders (test added). Admin layout overflowed sideways on phones (grid column grew to the nav width); fixed with `minmax(0, 1fr)` and covered by an e2e check; all 19 admin pages checked at 390 px. Migrations 0005 and 0006 applied to `sy-staging`. Still open: css-what 8.1.0 override (eligible 16-12-2026 under the 14-day rule), first staging deploy (blocked by that), policies show built-in draft text until published in admin.

@@ -99,9 +99,11 @@ export async function financeSummary(db: Db, from: string, to: string) {
   const sales = await db.prepare(`SELECT coalesce(sum(CASE WHEN kind = 'payment' THEN amount_cents END), 0) AS received,
     coalesce(sum(CASE WHEN kind = 'refund' THEN amount_cents END), 0) AS refunded, count(DISTINCT order_id) AS orders
     FROM payments WHERE at >= ? AND at < ?`).bind(from, to).first<{ received: number; refunded: number; orders: number }>();
-  const cost = await db.prepare(`SELECT coalesce(sum(p.cost_cents), 0) AS cost FROM payments pay
-    JOIN order_items i ON i.order_id = pay.order_id JOIN saree_private p ON p.saree_id = i.saree_id
-    WHERE pay.kind = 'payment' AND pay.at >= ? AND pay.at < ?`).bind(from, to).first<{ cost: number }>();
+  // Cost of goods: once per paid order in the period, and not for orders that were fully refunded or reversed (the piece goes back to stock).
+  const cost = await db.prepare(`SELECT coalesce(sum(p.cost_cents), 0) AS cost FROM order_items i
+    JOIN saree_private p ON p.saree_id = i.saree_id JOIN orders o ON o.id = i.order_id
+    WHERE o.status NOT IN ('refunded','cancelled')
+      AND i.order_id IN (SELECT order_id FROM payments WHERE kind = 'payment' AND at >= ?1 AND at < ?2)`).bind(from, to).first<{ cost: number }>();
   const received = sales?.received ?? 0;
   const refunded = sales?.refunded ?? 0;
   return { received, refunded, net: received - refunded, orders: sales?.orders ?? 0, costOfGoods: cost?.cost ?? 0, grossMargin: received - refunded - (cost?.cost ?? 0) };
