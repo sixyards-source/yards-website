@@ -23,3 +23,6 @@ Rule: every direct dependency is justified here, pinned exactly, released at lea
 
 Overrides: `ws@8.23.0` (fixes GHSA-37g9-w4hg-h9qr in local dev tooling).
 `legacy-peer-deps=true` works around an npm 10 resolver crash on vitest's optional browser peer.
+
+## Override: css-what 8.1.0 (13-12-2026)
+Transitive (astro → svgo → css-select → css-what), build-time only. Fixes three advisories (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff) in 7.0.0. Version 8.1.0 was published 02-12-2026, 11 days before use: **an exception to the 14-day rule, approved by the owner on 13-12-2026** so CI and the staging deploy are unblocked. css-select declares `^7.0.0`; the override is exact and tested (`npm ci`, build, e2e).
