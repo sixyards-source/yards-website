@@ -122,3 +122,18 @@ test("admin pages do not scroll sideways on a phone", async ({ page }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(1);
   }
 });
+
+test("owner can edit home page text and a blank resets to the default", async ({ page }) => {
+  await as(page, "owner");
+  await page.goto("/content");
+  const heading = page.getByLabel("Main heading");
+  await heading.fill("Fresh sarees this week");
+  await page.getByRole("button", { name: "Save home page text" }).click();
+  await expect(page.getByLabel("Main heading")).toHaveValue("Fresh sarees this week");
+  await page.getByLabel("Main heading").fill("<b>x</b>");
+  await page.getByRole("button", { name: "Save home page text" }).click();
+  await expect(page.getByText("no < or > symbols")).toBeVisible();
+  await page.getByLabel("Main heading").fill("");
+  await page.getByRole("button", { name: "Save home page text" }).click();
+  await expect(page.getByLabel("Main heading")).toHaveValue("Handcrafted sarees, one of each.");
+});

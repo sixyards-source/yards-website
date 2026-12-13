@@ -1,9 +1,15 @@
 ---
 import Admin from "../layouts/Admin.astro";
 import { env } from "cloudflare:workers";
-import { getBlock, setBlock, publishPolicy, currentPolicy, type Banner, type InstagramBlock, type PolicySlug } from "@sy/db";
+import { getBlock, setBlock, publishPolicy, currentPolicy, getHomeText, setHomeText, HOME_TEXT_MAX, HOME_TEXT_DEFAULTS, audit, type HomeTextKey, type Banner, type InstagramBlock, type PolicySlug } from "@sy/db";
 import { guard, allowed, form } from "../lib/guard.ts";
 const g = guard(Astro, "content.write"); if (g) return g;
+const LABELS: Record<HomeTextKey, string> = {
+  home_eyebrow: "Small line above the heading", home_heading: "Main heading", home_intro: "Intro text under the heading",
+  home_cta_primary: "Main button", home_cta_secondary: "Second button", home_how_title: "Steps section title",
+  home_step1_title: "Step 1 title", home_step1_text: "Step 1 text", home_step2_title: "Step 2 title", home_step2_text: "Step 2 text",
+  home_step3_title: "Step 3 title", home_step3_text: "Step 3 text", home_step4_title: "Step 4 title", home_step4_text: "Step 4 text",
+};
 let error: string | null = null;
 const safeLink = (s: string) => (s === "" || /^\/[a-z0-9/?=&_-]*$/i.test(s) ? s : null);
 const igUrl = (s: string) => /^https:\/\/www\.instagram\.com\/(p|reel)\/[A-Za-z0-9_-]{5,40}\/?$/.test(s);
@@ -19,6 +25,9 @@ if (Astro.request.method === "POST") {
       .filter((p) => p.url);
     if (posts.some((p) => !igUrl(p.url) || (p.sareeSlug && !/^[a-z0-9-]{1,80}$/.test(p.sareeSlug)))) error = "Use links like https://www.instagram.com/p/… and valid saree web addresses.";
     else { await setBlock(env.DB, actor, "instagram", { posts }); return Astro.redirect("/content?ok=saved", 303); }
+  } else if (f.intent === "home") {
+    try { await setHomeText(env.DB, f); await audit(env.DB, { actor, action: "content.update", target: "home_text" }); return Astro.redirect("/content?ok=saved", 303); }
+    catch { error = `Home page text: up to ${HOME_TEXT_MAX} characters each, no < or > symbols.`; }
   } else if (f.intent === "policy" && allowed(Astro, "settings.write")) {
     const slug = f.slug as PolicySlug;
     if (["privacy", "terms", "shipping-returns"].includes(slug) && (f.body ?? "").trim().length > 20) { await publishPolicy(env.DB, actor, slug, f.body ?? ""); return Astro.redirect("/content?ok=published", 303); }
@@ -27,6 +36,7 @@ if (Astro.request.method === "POST") {
 }
 const [banner, ig, privacy, terms, ship] = await Promise.all([getBlock<Banner>(env.DB, "banner"), getBlock<InstagramBlock>(env.DB, "instagram"),
   currentPolicy(env.DB, "privacy"), currentPolicy(env.DB, "terms"), currentPolicy(env.DB, "shipping-returns")]);
+const home = await getHomeText(env.DB);
 const policies = { privacy, terms, "shipping-returns": ship };
 ---
 <Admin title="Content" error={error}>
@@ -35,6 +45,13 @@ const policies = { privacy, terms, "shipping-returns": ship };
     <label for="link">Link <span class="hint">a page on this site, optional</span></label><input id="link" name="link" maxlength="200" value={banner?.link ?? ""} />
     <label class="check"><input type="checkbox" name="active" value="1" checked={banner?.active} /> Show on the site</label>
     <div class="actions"><button class="btn" type="submit">Save banner</button></div></form>
+
+  <form method="post" class="card"><h2>Home page text</h2><p class="small muted">Leave a box empty to use the standard wording. Plain text, up to 200 characters each.</p>
+    <input type="hidden" name="intent" value="home" />
+    {(Object.keys(HOME_TEXT_DEFAULTS) as HomeTextKey[]).map((k) => (
+      <><label for={k}>{LABELS[k]}</label><input id={k} name={k} maxlength={HOME_TEXT_MAX} value={home[k]} /></>
+    ))}
+    <div class="actions"><button class="btn" type="submit">Save home page text</button></div></form>
 
   <form method="post" class="card"><h2>Instagram feature</h2><p class="small muted">Shows up to 4 of your posts as links (no Instagram scripts or tracking on the site).</p>
     <input type="hidden" name="intent" value="instagram" />

@@ -55,3 +55,6 @@ Shared `dmy`, `phoneKey`, id and R2-key patterns and a safe path decoder now liv
 
 ## Follow-ups closed (12-12-2026)
 Finance cost of goods now counts once per paid order and skips fully refunded or reversed orders (test added). Admin layout overflowed sideways on phones (grid column grew to the nav width); fixed with `minmax(0, 1fr)` and covered by an e2e check; all 19 admin pages checked at 390 px. Migrations 0005 and 0006 applied to `sy-staging`. Still open: css-what 8.1.0 override (eligible 16-12-2026 under the 14-day rule), first staging deploy (blocked by that), policies show built-in draft text until published in admin.
+
+## Home page text editable (13-12-2026)
+Admin > Content > "Home page text": heading, intro, buttons and the four "How it works" steps. Stored in `settings` as `home_*` keys (defaults in `HOME_TEXT_DEFAULTS`); a blank box resets to the default. No markup, 200 characters each. Section titles other than "How it works" remain fixed.

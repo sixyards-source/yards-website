@@ -8,10 +8,10 @@ import { message } from "../lib/format.ts";
 import ProductCard from "../components/ProductCard.astro";
 import Photo from "../components/Photo.astro";
 import { db, facets, settings } from "../lib/data.ts";
-import { latestSarees, publishedPosts, getBlock, type Banner, type InstagramBlock } from "@sy/db";
+import { latestSarees, publishedPosts, getHomeText, getBlock, type Banner, type InstagramBlock } from "@sy/db";
 
 const launched = env.LAUNCHED === "true";
-const [latest, FILTERS, cfg] = launched ? await Promise.all([latestSarees(db(), 8), facets(), settings()]) : [[], null, null];
+const [latest, FILTERS, cfg, t] = launched ? await Promise.all([latestSarees(db(), 8), facets(), settings(), getHomeText(db())]) : [[], null, null, null];
 const hero = latest[0];
 const subscribed = message(Astro.url).ok;
 const stories = launched ? await publishedPosts(db(), 3) : [];
@@ -32,12 +32,12 @@ const q = (key: string, v: string) => `/shop?${new URLSearchParams({ [key]: v })
     )}
     <section class="container hero">
       <div>
-        <p class="eyebrow">Just in</p>
-        <h1>Handcrafted sarees, one of each.</h1>
-        <p class="muted">Every piece is chosen by hand and photographed as it is. When it is gone, it is gone. Free shipping across Singapore.</p>
+        <p class="eyebrow">{t?.home_eyebrow}</p>
+        <h1>{t?.home_heading}</h1>
+        <p class="muted">{t?.home_intro}</p>
         <div class="hero-actions">
-          <a class="btn" href="/shop?sort=newest">See new arrivals</a>
-          <a class="btn btn-outline" href="/how-to-order">How ordering works</a>
+          <a class="btn" href="/shop?sort=newest">{t?.home_cta_primary}</a>
+          <a class="btn btn-outline" href="/how-to-order">{t?.home_cta_secondary}</a>
         </div>
       </div>
       {hero && <a href={`/saree/${hero.slug}`} aria-label={`Latest piece: ${hero.title}`}><Photo label={`Latest piece: ${hero.sku}`} eager /></a>}
@@ -61,12 +61,12 @@ const q = (key: string, v: string) => `/shop?${new URLSearchParams({ [key]: v })
     </section>
 
     <section class="container section">
-      <h2>How it works</h2>
+      <h2>{t?.home_how_title}</h2>
       <ol class="how">
-        <li><h3>Browse</h3><p class="muted">Real photos of each piece, with fabric, weave and size.</p></li>
-        <li><h3>Reserve</h3><p class="muted">Reserving holds the saree for you while you pay. No one else can buy it.</p></li>
-        <li><h3>Pay by PayNow</h3><p class="muted">Scan the QR with your banking app. We confirm your payment by hand.</p></li>
-        <li><h3>Delivered free</h3><p class="muted">Packed with care and shipped free anywhere in Singapore.</p></li>
+        <li><h3>{t?.home_step1_title}</h3><p class="muted">{t?.home_step1_text}</p></li>
+        <li><h3>{t?.home_step2_title}</h3><p class="muted">{t?.home_step2_text}</p></li>
+        <li><h3>{t?.home_step3_title}</h3><p class="muted">{t?.home_step3_text}</p></li>
+        <li><h3>{t?.home_step4_title}</h3><p class="muted">{t?.home_step4_text}</p></li>
       </ol>
     </section>
 

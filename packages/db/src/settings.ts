@@ -82,3 +82,42 @@ export async function launchReadiness(db: Db): Promise<ReadinessItem[]> {
     { key: "policy_terms", label: "Terms of sale published", ok: published.has("terms"), where: "/content" },
   ];
 }
+
+/** Home page wording the owner can edit in admin > Content. An empty value falls back to the default text. */
+export const HOME_TEXT_DEFAULTS = {
+  home_eyebrow: "Just in",
+  home_heading: "Handcrafted sarees, one of each.",
+  home_intro: "Every piece is chosen by hand and photographed as it is. When it is gone, it is gone. Free shipping across Singapore.",
+  home_cta_primary: "See new arrivals",
+  home_cta_secondary: "How ordering works",
+  home_how_title: "How it works",
+  home_step1_title: "Browse",
+  home_step1_text: "Real photos of each piece, with fabric, weave and size.",
+  home_step2_title: "Reserve",
+  home_step2_text: "Reserving holds the saree for you while you pay. No one else can buy it.",
+  home_step3_title: "Pay by PayNow",
+  home_step3_text: "Scan the QR with your banking app. We confirm your payment by hand.",
+  home_step4_title: "Delivered free",
+  home_step4_text: "Packed with care and shipped free anywhere in Singapore.",
+} as const;
+export type HomeTextKey = keyof typeof HOME_TEXT_DEFAULTS;
+export type HomeText = Record<HomeTextKey, string>;
+export const HOME_TEXT_MAX = 200;
+const isHomeKey = (k: string): k is HomeTextKey => Object.hasOwn(HOME_TEXT_DEFAULTS, k);
+
+export async function getHomeText(db: Db): Promise<HomeText> {
+  const out: Record<string, string> = { ...HOME_TEXT_DEFAULTS };
+  const r = await db.prepare("SELECT key, value FROM settings WHERE key LIKE 'home\\_%' ESCAPE '\\'").all<{ key: string; value: string }>();
+  for (const row of r.results) if (isHomeKey(row.key) && row.value.trim()) out[row.key] = row.value;
+  return out as HomeText;
+}
+
+/** Saves every field; a blank field resets to the default. Throws "bad_home_text" on markup or over-long text. */
+export async function setHomeText(db: Db, values: Partial<Record<string, string>>): Promise<void> {
+  const rows = (Object.keys(HOME_TEXT_DEFAULTS) as HomeTextKey[]).map((k) => {
+    const v = (values[k] ?? "").trim();
+    if (v.length > HOME_TEXT_MAX || /[<>]/.test(v)) throw new Error("bad_home_text");
+    return db.prepare("INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, strftime('%Y-%m-%dT%H:%M:%fZ','now')) ON CONFLICT(key) DO UPDATE SET value = ?2, updated_at = excluded.updated_at").bind(k, v);
+  });
+  await db.batch(rows);
+}
