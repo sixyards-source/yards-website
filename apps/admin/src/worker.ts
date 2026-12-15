@@ -7,6 +7,9 @@ export default {
     if (url.pathname === "/health") {
       return withSecurityHeaders(new Response("OK", { headers: { "content-type": "text/plain", "cache-control": "no-store" } }));
     }
+    if (!["GET", "HEAD", "POST"].includes(request.method)) {
+      return withSecurityHeaders(new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD, POST" } }));
+    }
     if (url.pathname.startsWith("/img/") && request.method === "GET") {
       // Photos for staff previews. Identity is enforced by Cloudflare Access on the whole hostname.
       const key = decodePath(url.pathname.slice(5));

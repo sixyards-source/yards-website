@@ -7,6 +7,9 @@ import { servePhoto } from "./server/media.ts";
 import { sitemap } from "./server/sitemap.ts";
 import { runScheduled } from "./server/scheduled.ts";
 
+/** The site only uses these methods; anything else (PUT, DELETE, TRACE…) is refused before routing. */
+const ALLOWED_METHODS = new Set(["GET", "HEAD", "POST"]);
+
 /** Paths served while LAUNCHED=false (Coming soon mode). Everything else is 404. */
 const PRELAUNCH_ALLOWED = /^\/(?:$|health$|robots\.txt$|favicon\.ico$|favicon-\d+\.png$|og\.png$|logo\.webp$|_a\/)/;
 
@@ -20,6 +23,9 @@ export default {
         new Response("OK", { headers: { "content-type": "text/plain", "cache-control": "no-store" } }),
       );
     }
+    if (!ALLOWED_METHODS.has(request.method)) {
+      return withSecurityHeaders(new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD, POST" } }));
+    }
     if (!launched && !PRELAUNCH_ALLOWED.test(url.pathname)) {
       return withSecurityHeaders(new Response("Not found", { status: 404 }));
     }
@@ -30,6 +36,8 @@ export default {
       return withSecurityHeaders(await api.fetch(request, env, ctx));
     }
     const res = withSecurityHeaders(await handle(request, env, ctx));
+    // Pages that are safe to cache set their own header; everything else (account, checkout, order pages) is never stored.
+    if (!res.headers.has("cache-control")) res.headers.set("cache-control", "private, no-store");
     if (env.ENVIRONMENT !== "production") res.headers.set("x-robots-tag", "noindex, nofollow");
     return res;
   },

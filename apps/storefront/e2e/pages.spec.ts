@@ -44,3 +44,18 @@ test("wishlist and bag persist on device", async ({ page }) => {
   await page.goto("/account/wishlist");
   await expect(page.locator("[data-wishlist] .card")).toHaveCount(1);
 });
+
+test("methods other than GET, HEAD and POST are refused", async ({ request, baseURL }) => {
+  for (const method of ["PUT", "DELETE", "PATCH"]) {
+    const r = await request.fetch("/", { method, headers: { origin: baseURL ?? "" } });
+    expect(r.status(), method).toBe(405);
+  }
+  expect((await request.head("/")).status()).toBe(200);
+});
+
+test("personal pages are never cached; public pages say how long they may be", async ({ request }) => {
+  for (const path of ["/account", "/checkout", "/bag", "/track", "/account/recover"]) {
+    expect((await request.get(path)).headers()["cache-control"], path).toMatch(/no-store/);
+  }
+  expect((await request.get("/shop")).headers()["cache-control"]).toMatch(/^public/);
+});
