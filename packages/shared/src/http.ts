@@ -72,3 +72,12 @@ export function setCookie(name: string, value: string, opts: { maxAge: number; s
 export function securityEvent(event: "csrf_blocked" | "rate_limited" | "admin_denied" | "stepup_failed" | "login_failed", fields: Record<string, string | number> = {}): void {
   console.warn(JSON.stringify({ security: event, at: new Date().toISOString(), ...fields }));
 }
+
+/** Parses a form body; a malformed or truncated body yields an empty form (schemas then reject it) instead of a 500. */
+export async function readForm(request: Request): Promise<FormData> {
+  try {
+    return await request.formData();
+  } catch {
+    return new FormData();
+  }
+}

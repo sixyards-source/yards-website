@@ -1,4 +1,5 @@
 ---
+import { readForm } from "@sy/shared";
 import Shop from "../layouts/Shop.astro";
 import { db } from "../lib/data.ts";
 import { message } from "../lib/format.ts";
@@ -9,7 +10,7 @@ import { phoneKey, clientKey } from "../server/session.ts";
 
 let error = message(Astro.url).error;
 if (Astro.request.method === "POST") {
-  const fd = await Astro.request.formData();
+  const fd = await readForm(Astro.request);
   const parsed = trackInput.safeParse({ order: String(fd.get("order") ?? "").replace(/^#/, ""), phone: fd.get("phone") });
   if (!(await rateLimit(db(), `track:${await clientKey(Astro.request)}`, 10, 900))) error = "Too many tries. Please wait a few minutes.";
   else if (!parsed.success) error = "Enter your order number and the mobile number used for the order.";

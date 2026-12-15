@@ -1,3 +1,4 @@
+import { readForm } from "@sy/shared";
 /** Route guards and small form helpers for admin pages. */
 import type { AstroGlobal } from "astro";
 import { can, dmy as sharedDmy, STEP_UP, type Action } from "@sy/shared";
@@ -18,7 +19,7 @@ export function guard(Astro: AstroGlobal, action: Action): Response | null {
 export const allowed = (Astro: AstroGlobal, action: Action): boolean => can({ role: Astro.locals.staff.role, active: true }, action);
 
 export async function form(request: Request): Promise<Record<string, string>> {
-  const fd = await request.formData();
+  const fd = await readForm(request);
   const out: Record<string, string> = {};
   for (const [k, v] of fd.entries()) if (typeof v === "string") out[k] = v;
   return out;

@@ -53,6 +53,16 @@ test("methods other than GET, HEAD and POST are refused", async ({ request, base
   expect((await request.head("/")).status()).toBe(200);
 });
 
+test("a broken form body gets a normal page, not a server error", async ({ request, baseURL }) => {
+  for (const path of ["/enquiry", "/subscribe", "/track", "/checkout", "/account/recover"]) {
+    const r = await request.post(path, {
+      headers: { origin: baseURL ?? "", "content-type": "multipart/form-data; boundary=zz" },
+      data: "--zz\r\nbroken",
+    });
+    expect(r.status(), path).toBeLessThan(500);
+  }
+});
+
 test("personal pages are never cached; public pages say how long they may be", async ({ request }) => {
   for (const path of ["/account", "/checkout", "/bag", "/track", "/account/recover"]) {
     expect((await request.get(path)).headers()["cache-control"], path).toMatch(/no-store/);

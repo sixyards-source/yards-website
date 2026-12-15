@@ -1,4 +1,5 @@
 ---
+import { readForm } from "@sy/shared";
 import Admin from "../../layouts/Admin.astro";
 import SareeForm from "../../components/SareeForm.astro";
 import { env } from "cloudflare:workers";
@@ -23,7 +24,7 @@ const back = (ok: string) => Astro.redirect(`/inventory/${id}?ok=${ok}`, 303);
 
 if (Astro.request.method === "POST") {
   const isUpload = (Astro.request.headers.get("content-type") ?? "").startsWith("multipart/");
-  const fd = isUpload ? await Astro.request.formData() : null;
+  const fd = isUpload ? await readForm(Astro.request) : null;
   const f = fd ? Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === "string")) as Record<string, string> : await form(Astro.request);
   const need = (a: Parameters<typeof guard>[1]) => guard(Astro, a);
   try {

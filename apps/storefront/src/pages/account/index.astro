@@ -1,4 +1,5 @@
 ---
+import { readForm } from "@sy/shared";
 import Shop from "../../layouts/Shop.astro";
 import Icon from "../../components/Icon.astro";
 import AccountNav from "../../components/AccountNav.astro";
@@ -9,7 +10,7 @@ import { sgPhone, z } from "@sy/shared";
 const me = Astro.locals.customer;
 let { ok, error } = message(Astro.url);
 if (me && Astro.request.method === "POST") {
-  const fd = await Astro.request.formData();
+  const fd = await readForm(Astro.request);
   const p = z.object({ name: z.string().trim().max(120), phone: z.union([sgPhone, z.literal("")]) }).safeParse({ name: fd.get("name"), phone: fd.get("phone") ?? "" });
   if (p.success) { await updateProfile(db(), me.id, p.data); return Astro.redirect("/account?ok=saved", 303); }
   error = "Enter an 8-digit Singapore mobile number, or leave it empty.";

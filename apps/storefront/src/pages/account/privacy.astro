@@ -1,4 +1,5 @@
 ---
+import { readForm } from "@sy/shared";
 import Shop from "../../layouts/Shop.astro";
 import AccountNav from "../../components/AccountNav.astro";
 import { db } from "../../lib/data.ts";
@@ -9,7 +10,7 @@ const me = Astro.locals.customer;
 if (!me) return Astro.redirect("/account?next=/account/privacy", 303);
 let { ok, error } = message(Astro.url);
 if (Astro.request.method === "POST") {
-  const fd = await Astro.request.formData();
+  const fd = await readForm(Astro.request);
   if (fd.get("intent") === "newsletter") {
     await recordConsent(db(), me.id, "newsletter", fd.get("newsletter") === "1");
     return Astro.redirect("/account/privacy?ok=saved", 303);

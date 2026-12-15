@@ -65,6 +65,8 @@ Not verified / recommended (owner, all free):
 - An automated code-scanning pass (Claude Security) could not run in this session (the workflow feature is off); an independent pentest is still on the launch list.
 
 ### OWASP Top 10:2025 mapping (15-12-2026)
+Every entry point and its controls: `docs/attack-surface.md`.
+
 | Category | What was tested / reviewed | Result |
 |---|---|---|
 | A01 Broken Access Control | Admin route × role matrix (e2e), forged/none/empty Access tokens, private files, exports; customer writes scoped by customer id (addresses, passkeys, wishlist, sessions); unknown order ids; return photos private bucket | pass |
@@ -76,6 +78,6 @@ Not verified / recommended (owner, all free):
 | A07 Authentication Failures | Passkeys, Google OIDC (state, nonce, PKCE), session rotation and revoke-all, recovery codes single-use + rate limited, admin Access + TOTP step-up | fixed 2 (step-up attempt limit, Access key rotation) |
 | A08 Software or Data Integrity Failures | Hash-chained audit log, uploads re-checked as clean WebP, no deserialization of untrusted objects, no third-party scripts | pass |
 | A09 Security Logging and Alerting Failures | Audit log of admin actions, cron/alert status banner | fixed 1 (security events to Workers Logs); owner alerts still off until alert address is set |
-| A10 Mishandling of Exceptional Conditions | Malformed JSON/forms/multipart, oversized fields, junk OAuth callbacks, fake ids, long and odd paths; fail-closed JWT fetch; orphaned upload cleanup | see live results below |
+| A10 Mishandling of Exceptional Conditions | Malformed JSON/forms/multipart, oversized fields, junk OAuth callbacks, fake ids, long and odd paths, OPTIONS/CORS, `alg=none` and empty admin tokens; fail-closed JWT fetch; orphaned upload cleanup | 29 live probes, fixed 1 (broken multipart body gave 500 on every form; now parsed safely via `readForm`, e2e covers it) |
 
 Also covered: OWASP API Security Top 10 (2023) — object/function-level authorization (A01 rows), mass assignment (zod `.strict()` schemas), excessive data exposure (leak test and leak crawler: no cost, floor price or PII in public responses), rate limiting (per-IP limits on every public write).

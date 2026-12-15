@@ -1,4 +1,5 @@
 ---
+import { readForm } from "@sy/shared";
 import Shop from "../../layouts/Shop.astro";
 import { db, settings } from "../../lib/data.ts";
 import { price } from "../../lib/labels.ts";
@@ -16,7 +17,7 @@ let errors: Record<string, string> = {};
 let error: string | null = null;
 
 if (Astro.request.method === "POST") {
-  const fd = await Astro.request.formData();
+  const fd = await readForm(Astro.request);
   values = Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === "string")) as Record<string, string>;
   ids = fd.getAll("items").filter((v): v is string => isId(v)).slice(0, 10);
   const parsed = checkoutInput.safeParse({
