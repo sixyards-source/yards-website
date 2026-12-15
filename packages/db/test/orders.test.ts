@@ -14,6 +14,14 @@ const ID2 = "DEMO0000000000000000000002";
 const status = async (db: ReturnType<typeof seededDb>, slug: string) => (await sareeBySlug(db, slug))?.status;
 
 describe("orders and holds", () => {
+  it("allows at most two unpaid web orders per phone number; staff orders are exempt", async () => {
+    const db = seededDb();
+    await createOrder(db, KEY, order([ID1]));
+    await createOrder(db, KEY, order([ID2]));
+    await expect(createOrder(db, KEY, order(["DEMO0000000000000000000003"]))).rejects.toMatchObject({ code: "too_many_pending" });
+    await expect(createOrder(db, KEY, order(["DEMO0000000000000000000003"], { phone: "81234567" }))).resolves.toMatchObject({ reused: false });
+    await expect(createOrder(db, KEY, order(["DEMO0000000000000000000004"], { source: "whatsapp" }))).resolves.toMatchObject({ reused: false });
+  });
   it("prices from the database and holds pieces", async () => {
     const db = seededDb();
     const { id } = await createOrder(db, KEY, order([ID1, ID2]));

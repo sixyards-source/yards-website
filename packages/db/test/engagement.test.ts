@@ -65,6 +65,7 @@ describe("engagement", () => {
 
   it("neutralises formulas in CSV export", () => {
     expect(toCsv([{ a: "=SUM(1)", b: "x,y", c: -5 }])).toBe(`a,b,c\n'=SUM(1),"x,y",-5`);
+    expect(toCsv([{ a: "-1+1|cmd", b: "-12.50", c: "+6591234567" }])).toBe(`a,b,c\n'-1+1|cmd,-12.50,'+6591234567`);
   });
 });
 

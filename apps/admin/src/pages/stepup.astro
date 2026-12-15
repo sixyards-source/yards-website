@@ -1,8 +1,8 @@
 ---
 import Admin from "../layouts/Admin.astro";
 import { env } from "cloudflare:workers";
-import { newTotpSecret, verifyTotp, otpauthUri, qrPath } from "@sy/shared";
-import { setTotp, markSteppedUp } from "@sy/db";
+import { newTotpSecret, verifyTotp, otpauthUri, qrPath, securityEvent } from "@sy/shared";
+import { setTotp, markSteppedUp, rateLimit } from "@sy/db";
 import { form } from "../lib/guard.ts";
 const { staff, sessionToken } = Astro.locals;
 const rawNext = Astro.url.searchParams.get("next") ?? "/";
@@ -10,7 +10,9 @@ const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/
 let error: string | null = null;
 if (Astro.request.method === "POST") {
   const f = await form(Astro.request);
-  const secret = staff.totpSecret ?? (/^[A-Z2-7]{32}$/.test(f.secret ?? "") ? (f.secret ?? null) : null);
+  // 6-digit codes: at most 5 tries per person per 15 minutes, so a stolen Access session cannot guess its way past step-up.
+  const allowed = await rateLimit(env.DB, `stepup:${staff.id}`, 5, 900);
+  const secret = !allowed ? null : staff.totpSecret ?? (/^[A-Z2-7]{32}$/.test(f.secret ?? "") ? (f.secret ?? null) : null);
   if (secret && (await verifyTotp(secret, (f.code ?? "").trim()))) {
     if (!staff.totpSecret) await setTotp(env.DB, staff.id, secret);
     await markSteppedUp(env.DB, staff.id, sessionToken);
@@ -18,7 +20,8 @@ if (Astro.request.method === "POST") {
     to.searchParams.set("ok", "stepped");
     return Astro.redirect(`${to.pathname}${to.search}`, 303);
   }
-  error = "That code did not match. Check the time on your phone and try again.";
+  securityEvent("stepup_failed", { staff: staff.id, limited: allowed ? 0 : 1 });
+  error = allowed ? "That code did not match. Check the time on your phone and try again." : "Too many tries. Wait 15 minutes and try again.";
 }
 const enrolSecret = staff.totpSecret ? null : newTotpSecret();
 const qr = enrolSecret ? qrPath(otpauthUri(enrolSecret, staff.email)) : null;

@@ -2,7 +2,7 @@ import { handle } from "@astrojs/cloudflare/handler";
 import type { Db } from "@sy/db";
 import { api } from "./server/api.ts";
 import { withSecurityHeaders } from "./server/security.ts";
-import { isSameOriginWrite } from "@sy/shared";
+import { isSameOriginWrite, securityEvent } from "@sy/shared";
 import { servePhoto } from "./server/media.ts";
 import { sitemap } from "./server/sitemap.ts";
 import { runScheduled } from "./server/scheduled.ts";
@@ -29,7 +29,10 @@ export default {
     if (!launched && !PRELAUNCH_ALLOWED.test(url.pathname)) {
       return withSecurityHeaders(new Response("Not found", { status: 404 }));
     }
-    if (!isSameOriginWrite(request)) return withSecurityHeaders(new Response("Cross-site request blocked.", { status: 403 }));
+    if (!isSameOriginWrite(request)) {
+      securityEvent("csrf_blocked", { path: url.pathname.slice(0, 100) });
+      return withSecurityHeaders(new Response("Cross-site request blocked.", { status: 403 }));
+    }
     if (url.pathname.startsWith("/img/")) return withSecurityHeaders(await servePhoto(request, env, ctx));
     if (url.pathname === "/sitemap.xml") return withSecurityHeaders(await sitemap(env.DB as unknown as Db, url.origin));
     if (url.pathname.startsWith("/api/")) {

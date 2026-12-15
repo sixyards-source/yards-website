@@ -7,7 +7,7 @@ import {
   generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse,
   type RegistrationResponseJSON, type AuthenticationResponseJSON,
 } from "@simplewebauthn/server";
-import { readCookie, checkIdClaims, type IdClaims } from "@sy/shared";
+import { readCookie, checkIdClaims, securityEvent, type IdClaims } from "@sy/shared";
 import {
   createCustomer, createSession, endSession, endAllSessions, putChallenge, takeChallenge, addPasskey, getPasskey, bumpPasskey,
   customerByGoogle, linkGoogle, recordConsent, removePasskey, rateLimit, type Db,
@@ -94,7 +94,7 @@ auth.post("/passkey/login/verify", async (c) => {
   const body = await c.req.json<{ response: AuthenticationResponseJSON }>().catch(() => null);
   if (!body?.response?.id || body.response.id.length > 1024) return c.json({ error: "bad_request" }, 400);
   const key = await getPasskey(db(c), body.response.id);
-  if (!key) return c.json({ error: "unknown_passkey" }, 400);
+  if (!key) { securityEvent("login_failed", { method: "passkey", reason: "unknown_key" }); return c.json({ error: "unknown_passkey" }, 400); }
   const { id, origin } = rp(c);
   let v;
   try {
@@ -102,8 +102,8 @@ auth.post("/passkey/login/verify", async (c) => {
       response: body.response, expectedChallenge: saved.challenge ?? "", expectedOrigin: origin, expectedRPID: id, requireUserVerification: false,
       credential: { id: key.id, publicKey: fromB64url(key.publicKey), counter: key.counter, transports: key.transports ? (key.transports.split(",") as never) : [] },
     });
-  } catch { return c.json({ error: "verification_failed" }, 400); }
-  if (!v.verified) return c.json({ error: "verification_failed" }, 400);
+  } catch { securityEvent("login_failed", { method: "passkey" }); return c.json({ error: "verification_failed" }, 400); }
+  if (!v.verified) { securityEvent("login_failed", { method: "passkey" }); return c.json({ error: "verification_failed" }, 400); }
   await bumpPasskey(db(c), key.id, v.authenticationInfo.newCounter);
   await signIn(c, key.customerId);
   return c.json({ ok: true });

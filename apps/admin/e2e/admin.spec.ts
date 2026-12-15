@@ -166,3 +166,14 @@ test("Instagram import: drafts from an export folder, photos and reel frame, ski
   await page.locator("#ig-folder").setInputFiles(folder);
   await expect(page.getByText("3 posts found: 0 new, 3 already imported.")).toBeVisible();
 });
+
+test("step-up codes cannot be guessed: the 6th wrong try in 15 minutes is refused", async ({ page }) => {
+  await as(page, "support");
+  await page.goto("/stepup");
+  const texts: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    texts.push(await page.evaluate(async () => (await fetch("/stepup", { method: "POST", body: new URLSearchParams({ code: "000000" }) })).text()));
+  }
+  expect(texts.slice(0, 5).every((t) => t.includes("did not match"))).toBe(true);
+  expect(texts[5]).toContain("Too many tries");
+});

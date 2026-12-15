@@ -9,7 +9,7 @@ import { audit } from "./audit.ts";
 import { getSettings } from "./settings.ts";
 
 export class OrderError extends Error {
-  constructor(readonly code: "not_available" | "not_found" | "bad_state" | "empty" | "too_many" | "amount", readonly detail: string[] = []) {
+  constructor(readonly code: "not_available" | "not_found" | "bad_state" | "empty" | "too_many" | "too_many_pending" | "amount", readonly detail: string[] = []) {
     super(code);
     this.name = "OrderError";
   }
@@ -57,6 +57,9 @@ const SQL_INSERT_ITEM = `INSERT INTO order_items (order_id, saree_id, sku, title
 const SQL_INSERT_HOLD = `INSERT INTO reservations (id, saree_id, order_id, kind, expires_at) VALUES (?, ?, ?, 'web', ?)`;
 const SQL_TAKE_DM = `UPDATE reservations SET status = 'released' WHERE saree_id = ? AND status = 'active' AND kind = 'dm'`;
 
+/** Unpaid web orders allowed at once for one phone number. */
+export const MAX_UNPAID_PER_PHONE = 2;
+
 /** Creates an order and holds every piece atomically. Prices come from the database, never the client. */
 export async function createOrder(db: Db, phoneKey: string, o: NewOrder, now = new Date()): Promise<{ id: string; number: number; reused: boolean }> {
   if (o.idempotencyKey) {
@@ -67,6 +70,12 @@ export async function createOrder(db: Db, phoneKey: string, o: NewOrder, now = n
   if (!ids.length) throw new OrderError("empty");
   if (ids.length > 10) throw new OrderError("too_many");
   await expireOverdue(db, now); // lazy release before we check availability
+  const hash = await phoneHash(phoneKey, o.phone);
+  // Stops one person from holding much of the stock with unpaid orders (staff-made orders are exempt).
+  if ((o.source ?? "web") === "web") {
+    const open = await db.prepare("SELECT count(*) AS n FROM orders WHERE phone_hash = ? AND status = 'pending_payment' AND source = 'web'").bind(hash).first<{ n: number }>();
+    if ((open?.n ?? 0) >= MAX_UNPAID_PER_PHONE) throw new OrderError("too_many_pending");
+  }
 
   const rows = (await db.prepare(SQL_ITEMS_PRICE).bind(JSON.stringify(ids)).all<{ id: string; sku: string; priceCents: number; status: string; location: string }>()).results;
   const missing = ids.filter((id) => !rows.some((r) => r.id === id));
@@ -76,7 +85,6 @@ export async function createOrder(db: Db, phoneKey: string, o: NewOrder, now = n
   const shipping = o.delivery === "ship" ? s.shipping_cents : 0;
   const id = randomId();
   const expires = addMinutes(now, s.hold_minutes).toISOString();
-  const hash = await phoneHash(phoneKey, o.phone);
 
   const stmts: Stmt[] = [db.prepare(SQL_BUMP).bind("order")];
   stmts.push(db.prepare(SQL_INSERT_ORDER).bind(id, o.customerId, o.source ?? "web", o.name, o.phone, hash,

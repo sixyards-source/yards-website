@@ -26,6 +26,8 @@ if (Astro.request.method === "POST") {
   });
   if (!parsed.success) { errors = fieldErrors(parsed.error); error = "Please check the highlighted fields."; }
   else if (!(await rateLimit(db(), `checkout:${await clientKey(Astro.request)}`, 10, 600))) error = "Too many tries. Please wait a few minutes.";
+  // At most 4 new orders per connection every 2 hours, so nobody can reserve large parts of the catalogue.
+  else if (!(await rateLimit(db(), `checkout-orders:${await clientKey(Astro.request)}`, 4, 7200))) error = "You have placed several orders just now. Please pay for those first, or WhatsApp us.";
   else {
     try {
       const o = await createOrder(db(), phoneKey(env), { ...parsed.data, customerId: me?.id ?? null });
@@ -33,6 +35,7 @@ if (Astro.request.method === "POST") {
       return Astro.redirect(`/order/${o.id}/pay`, 303);
     } catch (e) {
       if (e instanceof OrderError && e.code === "not_available") error = "Sorry, one of these pieces was just reserved or sold. It has been marked below.";
+      else if (e instanceof OrderError && e.code === "too_many_pending") error = "You already have unpaid orders. Please pay for them first (see the link we showed you), or WhatsApp us.";
       else throw e;
     }
   }

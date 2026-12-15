@@ -1,5 +1,5 @@
 /** Enquiries, appointments, reviews, banners/Instagram blocks, versioned policies, rate limits, finance. */
-import { randomId } from "@sy/shared";
+import { randomId, securityEvent } from "@sy/shared";
 import type { Db } from "./db.ts";
 import { audit } from "./audit.ts";
 import { enqueue } from "./orders.ts";
@@ -12,7 +12,9 @@ export async function rateLimit(db: Db, bucket: string, limit: number, windowSec
   const r = await db.prepare(`INSERT INTO rate_limits (bucket, count, expires_at) VALUES (?1, 1, ?2)
     ON CONFLICT(bucket) DO UPDATE SET count = count + 1 RETURNING count`).bind(key, exp).first<{ count: number }>();
   if (Math.random() < 0.02) await db.prepare("DELETE FROM rate_limits WHERE expires_at < ?").bind(new Date(now).toISOString()).run();
-  return (r?.count ?? 0) <= limit;
+  const ok = (r?.count ?? 0) <= limit;
+  if (!ok && r?.count === limit + 1) securityEvent("rate_limited", { bucket: bucket.split(":").slice(0, 2).join(":") }); // once per window
+  return ok;
 }
 
 // ───────── Enquiries ─────────
@@ -118,7 +120,8 @@ export async function reconciliation(db: Db, from: string, to: string) {
 
 const csvCell = (v: string | number): string => {
   const s = String(v);
-  const safe = /^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s) ? `'${s}` : s; // neutralise spreadsheet formulas
+  // Neutralise spreadsheet formulas; only a plain number (e.g. -500 or -12.50) may start with "-".
+  const safe = /^[=+\-@\t\r]/.test(s) && !(/^-?[\d.]+$/.test(s) && Number.isFinite(Number(s))) ? `'${s}` : s;
   return /[",\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 };
 export const toCsv = (rows: Record<string, string | number>[]): string => {

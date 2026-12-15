@@ -64,3 +64,11 @@ export function setCookie(name: string, value: string, opts: { maxAge: number; s
   return [`${name}=${encodeURIComponent(value)}`, "Path=/", "HttpOnly", `SameSite=${opts.sameSite ?? "Lax"}`, `Max-Age=${opts.maxAge}`, opts.secure ? "Secure" : ""]
     .filter(Boolean).join("; ");
 }
+
+/**
+ * One JSON line per security event, for Workers Logs (free, enabled in wrangler config). Never pass personal data:
+ * use paths, reasons and hashed keys only.
+ */
+export function securityEvent(event: "csrf_blocked" | "rate_limited" | "admin_denied" | "stepup_failed" | "login_failed", fields: Record<string, string | number> = {}): void {
+  console.warn(JSON.stringify({ security: event, at: new Date().toISOString(), ...fields }));
+}

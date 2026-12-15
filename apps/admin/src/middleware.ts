@@ -1,7 +1,7 @@
 /** Every admin request: CSRF check, Cloudflare Access identity, staff role, step-up session. Deny by default. */
 import { defineMiddleware } from "astro:middleware";
 import { env } from "cloudflare:workers";
-import { verifyAccessJwt, isSameOriginWrite, readCookie, cookieName, setCookie } from "@sy/shared";
+import { verifyAccessJwt, isSameOriginWrite, readCookie, cookieName, setCookie, securityEvent } from "@sy/shared";
 import { staffByEmail, staffSession } from "@sy/db";
 
 const PUBLIC = /^\/(?:_a\/|favicon|robots\.txt$)/;
@@ -12,7 +12,10 @@ const deny = (status: number, text: string) => new Response(text, { status, head
 export const onRequest = defineMiddleware(async (ctx, next) => {
   const url = ctx.url;
   if (PUBLIC.test(url.pathname)) return next();
-  if (!isSameOriginWrite(ctx.request)) return deny(403, "Cross-site request blocked.");
+  if (!isSameOriginWrite(ctx.request)) {
+    securityEvent("csrf_blocked", { app: "admin", path: url.pathname.slice(0, 100) });
+    return deny(403, "Cross-site request blocked.");
+  }
 
   const dev = env.ENVIRONMENT === "dev" && DEV_HOSTS.has(url.hostname);
   const secure = url.protocol === "https:";
@@ -28,10 +31,16 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   } else {
     email = await verifyAccessJwt(ctx.request.headers.get("cf-access-jwt-assertion"), env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD);
   }
-  if (!email) return deny(401, "Sign in through Cloudflare Access.");
+  if (!email) {
+    securityEvent("admin_denied", { reason: ctx.request.headers.has("cf-access-jwt-assertion") ? "bad_token" : "no_token", path: url.pathname.slice(0, 100) });
+    return deny(401, "Sign in through Cloudflare Access.");
+  }
 
   const staff = await staffByEmail(env.DB, email);
-  if (!staff || !staff.active) return deny(403, "This account has no admin access. Ask the owner.");
+  if (!staff || !staff.active) {
+    securityEvent("admin_denied", { reason: staff ? "inactive" : "not_on_team", path: url.pathname.slice(0, 100) });
+    return deny(403, "This account has no admin access. Ask the owner.");
+  }
 
   const cname = cookieName("sy_admin", secure);
   const session = await staffSession(env.DB, staff.id, readCookie(ctx.request, cname));
