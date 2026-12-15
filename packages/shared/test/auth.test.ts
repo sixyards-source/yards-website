@@ -51,4 +51,17 @@ describe("Access JWT", () => {
     expect(await verifyAccessJwt(`${h}.${b64({ ...good(), email: "attacker@x" })}.${s}`, team, aud, fetcher)).toBeNull();
     expect(await verifyAccessJwt(null, team, aud, fetcher)).toBeNull();
   });
+  it("picks up a rotated key, refreshing the key list at most every 5 minutes", async () => {
+    let calls = 0;
+    let kid = "k1";
+    const rotating = (async () => { calls++; return new Response(JSON.stringify({ keys: [{ ...jwk, kid }] })); }) as unknown as typeof fetch;
+    const t0 = Date.now();
+    const long = () => ({ ...good(), exp: Math.floor(t0 / 1000) + 3600 });
+    expect(await verifyAccessJwt(await sign(long()), team, aud, rotating, t0)).toBe("owner@example.test");
+    kid = "k2";
+    expect(await verifyAccessJwt(await sign(long(), "k2"), team, aud, rotating, t0 + 60_000)).toBeNull(); // too soon to refetch
+    expect(calls).toBe(1);
+    expect(await verifyAccessJwt(await sign(long(), "k2"), team, aud, rotating, t0 + 400_000)).toBe("owner@example.test");
+    expect(calls).toBe(2);
+  });
 });

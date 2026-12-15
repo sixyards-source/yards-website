@@ -28,7 +28,11 @@ if (Astro.request.method === "POST") {
       const keys: string[] = [];
       for (const b of bufs) { const k = `r/${id}/${randomId()}.webp`; await env.PRIVATE_FILES.put(k, b, { httpMetadata: { contentType: "image/webp" } }); keys.push(k); }
       try { await requestReturn(db(), me?.id ?? null, id, reason.data, keys, cfg.returns_window_days); return Astro.redirect(`/order/${id}?ok=return_sent`, 303); }
-      catch (e) { if (e instanceof OrderError) error = "This order cannot be returned now."; else throw e; }
+      catch (e) {
+        // Nothing points to the photos if the request was refused: remove them so they cannot pile up in storage.
+        await Promise.allSettled(keys.map((k) => env.PRIVATE_FILES.delete(k)));
+        if (e instanceof OrderError) error = "This order cannot be returned now."; else throw e;
+      }
     }
   } else if (action === "review" && me) {
     const sareeId = String(fd.get("sareeId") ?? "");

@@ -89,12 +89,16 @@ export async function verifyAccessJwt(token: string | null, teamDomain: string, 
   if (!auds.includes(aud)) return null;
   if (typeof claims.exp !== "number" || claims.exp * 1000 < now) return null;
 
-  if (!jwksCache || jwksCache.teamDomain !== teamDomain || now - jwksCache.at > 3600_000) {
+  const load = async (): Promise<boolean> => {
     const res = await fetcher(`${issuer}/cdn-cgi/access/certs`);
-    if (!res.ok) return null;
+    if (!res.ok) return false;
     jwksCache = { at: now, teamDomain, keys: ((await res.json()) as { keys: Jwk[] }).keys };
-  }
-  const jwk = jwksCache.keys.find((k) => k.kid === header.kid);
+    return true;
+  };
+  if ((!jwksCache || jwksCache.teamDomain !== teamDomain || now - jwksCache.at > 3600_000) && !(await load())) return null;
+  let jwk = jwksCache?.keys.find((k) => k.kid === header.kid);
+  // Cloudflare rotates its signing keys: an unknown key id refreshes the list, at most once every 5 minutes.
+  if (!jwk && jwksCache && now - jwksCache.at > 300_000 && (await load())) jwk = jwksCache.keys.find((k) => k.kid === header.kid);
   if (!jwk) return null;
   const key = await crypto.subtle.importKey("jwk", { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
   const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64urlToBytes(s) as BufferSource, new TextEncoder().encode(`${h}.${p}`));

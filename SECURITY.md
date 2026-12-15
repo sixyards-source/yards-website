@@ -29,3 +29,37 @@ Legend: done, partial, todo. Control ids follow the master prompt §4.
 | S32 | Accessibility | done | axe (WCAG 2.2 AA) on every page at 390/1280 px |
 
 Accepted risks: guest order page is reachable by anyone holding its link (DECISIONS 015); local dev bypass for admin (localhost + dev only).
+
+## Security test, 15-12-2026 (staging, black-box and code review)
+Scope: `staging.sixyards.store`, `admin-staging.sixyards.store`, production `sixyards.store` (Coming soon), plus a manual review of admin authentication, customer order and return pages, and the new Instagram import. Our own site, non-destructive, low request volume.
+
+| Area | Result |
+|---|---|
+| Security headers (CSP without inline script, HSTS, nosniff, referrer, permissions, frame-ancestors) on 9 pages | pass |
+| Admin without Access token, forged token header/cookie, `/dev-login`, exports, private files, forged-token POST | all refused (401) |
+| CSRF: cross-site and Origin-less POSTs to subscribe, logout, enquiry, wishlist | all 403 |
+| XSS/SQL probes in search, sort, page, track, saree and story paths | no reflection, no 500, no database errors (search text is escaped inside attributes) |
+| Path traversal and file leaks (`/img/..`, encoded, private `r/` keys, `.git`, `.env`, `wrangler.jsonc`, `package.json`, build output) | all 400/404 |
+| Source maps | none served |
+| Open redirects (Google start, account, recover, `//host`) | none |
+| Forwarded-host injection | not reflected |
+| Cookies | `__Host-`, Secure, HttpOnly, SameSite |
+| Unknown and malformed order ids | 404/400 |
+| HTTP → HTTPS | 301 on all three hosts |
+| Production | Coming soon only; `/shop`, `/api`, `/checkout`, `/design` 404 |
+| OWASP ZAP 2.16.1 baseline (passive) on staging | 0 fail, 52 pass, 6 warnings (below) |
+| `npm audit` | 0 vulnerabilities; gitleaks, Semgrep, osv-scanner run in CI |
+
+Fixed from this test:
+1. PUT/DELETE/PATCH were answered with 200. Both Workers now refuse every method except GET, HEAD and POST (405). e2e test.
+2. Account, checkout, bag and order pages had no cache header. Storefront pages without their own header now get `private, no-store`. e2e test.
+3. Return photos were stored before the return was accepted; a refused request left them in the private bucket. They are now deleted when the request fails.
+4. Admin sign-in after Cloudflare rotates its Access signing key: an unknown key id now refreshes the key list (at most every 5 minutes) instead of failing for up to an hour. Unit test.
+
+ZAP warnings reviewed, no change needed: user-controlled attribute (search/filter values, escaped); no anti-CSRF tokens (Origin + Sec-Fetch-Site check and SameSite cookies instead, tested above); cache-control on public pages (intended `public, max-age=60`); a comment word in a bundled script; "modern web application"; ZAP version notice.
+
+Not verified / recommended (owner, all free):
+- Rate limits are per IP and work (unit tests); a spread-out attack from many IPs could still use up the free D1 daily writes. Add Cloudflare's free rate-limiting rule on `/api/auth/*`, `/checkout`, `/order/*` (Security > WAF > Rate limiting rules).
+- DNSSEC is off for `sixyards.store`: turn it on (DNS > Settings) and add the DS record at the registrar.
+- Zone TLS settings (minimum TLS 1.2, TLS 1.3) could not be read with the current token; check SSL/TLS > Edge Certificates.
+- An automated code-scanning pass (Claude Security) could not run in this session (the workflow feature is off); an independent pentest is still on the launch list.

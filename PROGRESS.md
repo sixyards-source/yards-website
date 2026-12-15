@@ -66,3 +66,4 @@ Admin > Content > "Home page text": heading, intro, buttons and the four "How it
 - **Restore drill on staging passed** (15-12-2026): D1 Time Travel restore to a timestamp removed a marker row, migrations intact (21 s). Export → scratch DB `sy-restore-test` → identical counts (36 tables, 18 triggers, 12 settings) → scratch DB deleted (14 s). Next drill: quarterly, on staging only (by design).
 - `PHONE_HASH_KEY`: `deploy.sh` now creates it once per environment if missing (never printed or overwritten). Staging has its key; production gets one on its first deploy.
 - CSP adds `media-src 'self' blob:` (admin reads reel files locally to take a still frame).
+- **Security test on staging** (results in SECURITY.md): 74 black-box checks + OWASP ZAP baseline (0 fail) + manual code review. Fixed: unused HTTP methods now 405, personal pages `private, no-store`, orphaned return photos deleted, Access key rotation handled.
