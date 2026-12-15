@@ -63,3 +63,19 @@ Not verified / recommended (owner, all free):
 - DNSSEC is off for `sixyards.store`: turn it on (DNS > Settings) and add the DS record at the registrar.
 - Zone TLS settings (minimum TLS 1.2, TLS 1.3) could not be read with the current token; check SSL/TLS > Edge Certificates.
 - An automated code-scanning pass (Claude Security) could not run in this session (the workflow feature is off); an independent pentest is still on the launch list.
+
+### OWASP Top 10:2025 mapping (15-12-2026)
+| Category | What was tested / reviewed | Result |
+|---|---|---|
+| A01 Broken Access Control | Admin route × role matrix (e2e), forged/none/empty Access tokens, private files, exports; customer writes scoped by customer id (addresses, passkeys, wishlist, sessions); unknown order ids; return photos private bucket | pass |
+| A02 Security Misconfiguration | Headers on all pages (CSP, HSTS, COOP, CORP, nosniff, frame-ancestors), no source maps or config files served, no CORS, staging noindex, HTTP→HTTPS, unused methods 405, personal pages no-store | fixed 2 (methods, cache) |
+| A03 Software Supply Chain Failures | Exact pins ≥14 days, install scripts off, lockfile, Actions pinned to commit IDs, read-only workflow permissions, no `pull_request_target`, secrets only on main, manual + reviewed production deploy, Dependabot cooldown, npm audit/osv/gitleaks/Semgrep in CI, SBOM | pass; CI no longer cancels a deploy halfway |
+| A04 Cryptographic Failures | TLS via Cloudflare, HSTS, `__Host-` Secure cookies, session and recovery tokens stored as SHA-256, phone numbers as HMAC-SHA-256, WebAuthn, RS256 Access JWT, crypto RNG only | pass; zone TLS minimum not readable with current token |
+| A05 Injection | All SQL prepared/bound (no SQL built from input), no `innerHTML`/`eval` (lint), JSON-LD escaped, XSS/SQL probes, CSV formula neutralising | fixed 1 (CSV `-1+…`) |
+| A06 Insecure Design | Server-side prices, atomic holds (50-way race test), refunds capped by trigger, Instagram drafts blocked from publishing until reviewed, stock hoarding | fixed 1 (unpaid-order caps) |
+| A07 Authentication Failures | Passkeys, Google OIDC (state, nonce, PKCE), session rotation and revoke-all, recovery codes single-use + rate limited, admin Access + TOTP step-up | fixed 2 (step-up attempt limit, Access key rotation) |
+| A08 Software or Data Integrity Failures | Hash-chained audit log, uploads re-checked as clean WebP, no deserialization of untrusted objects, no third-party scripts | pass |
+| A09 Security Logging and Alerting Failures | Audit log of admin actions, cron/alert status banner | fixed 1 (security events to Workers Logs); owner alerts still off until alert address is set |
+| A10 Mishandling of Exceptional Conditions | Malformed JSON/forms/multipart, oversized fields, junk OAuth callbacks, fake ids, long and odd paths; fail-closed JWT fetch; orphaned upload cleanup | see live results below |
+
+Also covered: OWASP API Security Top 10 (2023) — object/function-level authorization (A01 rows), mass assignment (zod `.strict()` schemas), excessive data exposure (leak test and leak crawler: no cost, floor price or PII in public responses), rate limiting (per-IP limits on every public write).
