@@ -13,6 +13,7 @@ Sign in at `admin.sixyards.store` with your Access email. Owner-only screens (co
 - India pieces show "Coming soon" with an enquiry button; they cannot be reserved until marked as in Singapore.
 - **Cost and floor price** are only visible to you; the "lowest safe discount" helps on DMs.
 - **CSV import**: always run the dry run first; nothing is saved until you confirm.
+- **Import from Instagram** (Inventory > Import from Instagram): for older posts and reels. Request your Instagram export (Content only, JSON, High quality), unzip it, and pick the folder. Each post becomes a hidden draft marked "needs review", with its photos (reels: one still picture). Open each one, fix the SKU, price and details, press Save, then publish or withdraw it. Running it again skips posts already imported.
 
 ## Instagram / WhatsApp sales
 - **Holds**: hold a piece for a DM customer (it disappears from the shop as Reserved).

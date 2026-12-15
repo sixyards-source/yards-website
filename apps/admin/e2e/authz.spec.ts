@@ -5,7 +5,7 @@ import { can, STEP_UP, ROLES, type Action } from "@sy/shared";
 const FAKE = "ZZZZZZZZZZZZZZZZZZZZZZZZZZ";
 const ROUTES: [string, Action][] = [
   ["/", "inventory.read"], ["/inventory", "inventory.read"], ["/inventory/DEMO0000000000000000000001", "inventory.read"],
-  ["/inventory/new", "inventory.write"], ["/inventory/import", "inventory.write"], ["/inventory/attributes", "inventory.write"],
+  ["/inventory/new", "inventory.write"], ["/inventory/import", "inventory.write"], ["/inventory/instagram", "inventory.write"], ["/inventory/attributes", "inventory.write"],
   ["/holds", "inventory.read"], ["/orders", "orders.read"], ["/orders/new", "orders.write"], [`/orders/${FAKE}`, "orders.read"],
   [`/orders/${FAKE}/slip`, "customers.pii.read"], [`/orders/${FAKE}/invoice`, "orders.read"], ["/customers", "customers.read"],
   ["/subscribers", "customers.pii.read"], ["/subscribers/export", "customers.pii.read"], ["/enquiries", "enquiries.write"], ["/reviews", "content.write"], ["/stories", "content.write"], ["/stories/new", "content.write"], ["/content", "content.write"], ["/finance", "finance.read"],

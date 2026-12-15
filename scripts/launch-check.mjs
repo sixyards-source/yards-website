@@ -7,6 +7,8 @@ import { join } from "node:path";
 const MARKERS = [/to be confirmed/i, /owner to (confirm|decide|name|write)/i, /\bPlaceholder\b/, /\(to be supplied\)/i];
 const SKIP = new Set(["design.astro"]);
 const hits = [];
+// Paths come only from the fixed source folders below and their children, never from user input.
+/* eslint-disable security/detect-non-literal-fs-filename */
 function walk(dir) {
   for (const f of readdirSync(dir)) {
     const p = join(dir, f);

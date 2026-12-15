@@ -21,11 +21,10 @@ npx wrangler r2 bucket create sy-private-prod
 ```
 Put the two D1 ids in the GitHub variables (not in the repo). Secrets per environment (`--env production` for prod), for `apps/storefront`:
 ```bash
-npx wrangler secret put PHONE_HASH_KEY
 npx wrangler secret put GOOGLE_CLIENT_SECRET
 npx wrangler secret put PAYNOW_PROXY
 ```
-`PHONE_HASH_KEY`: 32+ random bytes (`openssl rand -base64 48`), never rotated without re-hashing. `PAYNOW_PROXY`: `mobile:+65XXXXXXXX` or `uen:XXXXXXXXX` from the owner's QR, decoded locally. Vars set in the dashboard (not the repo): `GOOGLE_CLIENT_ID`, `ALERT_TO`, `ALERT_FROM`, `ADMIN_URL`, and on admin `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`.
+`PHONE_HASH_KEY` is created automatically by `scripts/deploy.sh` on the first deploy of each environment (32 random bytes, never printed, never overwritten). Do not rotate it: guest order lookup by phone uses it. Staging has its own key since 15-12-2026. `PAYNOW_PROXY`: `mobile:+65XXXXXXXX` or `uen:XXXXXXXXX` from the owner's QR, decoded locally. Vars set in the dashboard (not the repo): `GOOGLE_CLIENT_ID`, `ALERT_TO`, `ALERT_FROM`, `ADMIN_URL`, and on admin `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`.
 
 Owner alerts: add to `apps/storefront/wrangler.jsonc` at deploy time
 `"send_email": [{ "name": "ALERTS", "allowed_destination_addresses": ["<owner address>"] }]` (keep the address out of git; patch it in `scripts/deploy.sh` from a repo variable if preferred).

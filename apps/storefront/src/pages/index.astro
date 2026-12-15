@@ -44,19 +44,19 @@ const q = (key: string, v: string) => `/shop?${new URLSearchParams({ [key]: v })
     </section>
 
     <section class="container section">
-      <div class="section-head"><h2>Shop by type</h2><a href="/shop">All sarees</a></div>
+      <div class="section-head"><h2>{t?.home_types_title}</h2><a href="/shop">All sarees</a></div>
       <div class="tiles">
         {FILTERS?.type.slice(0, 4).map((t) => <a class="tile" href={q("type", t)}><Photo label={t} /><span>{t}</span></a>)}
       </div>
     </section>
 
     <section class="container section">
-      <div class="section-head"><h2>New arrivals</h2><a href="/shop?sort=newest">See all</a></div>
+      <div class="section-head"><h2>{t?.home_new_title}</h2><a href="/shop?sort=newest">See all</a></div>
       <div class="grid wide">{latest.map((s) => <ProductCard saree={s} />)}</div>
     </section>
 
     <section class="container section">
-      <div class="section-head"><h2>Shop by occasion</h2></div>
+      <div class="section-head"><h2>{t?.home_occasion_title}</h2></div>
       <div class="chips">{FILTERS?.occasion.map((o) => <a class="chip" href={q("occasion", o)}>{o}</a>)}</div>
     </section>
 

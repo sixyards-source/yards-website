@@ -58,3 +58,11 @@ Finance cost of goods now counts once per paid order and skips fully refunded or
 
 ## Home page text editable (13-12-2026)
 Admin > Content > "Home page text": heading, intro, buttons and the four "How it works" steps. Stored in `settings` as `home_*` keys (defaults in `HOME_TEXT_DEFAULTS`); a blank box resets to the default. No markup, 200 characters each. Section titles other than "How it works" remain fixed.
+
+## 15-12-2026
+- **Instagram import** built (DECISIONS 024, `docs/instagram-import-plan.md`): admin Inventory > Import from Instagram; migration 0007; parser and DB unit tests; admin e2e with a fake export (photos, carousel, reel still frame, re-run skip, publish refused until reviewed).
+- Home page: section titles "Shop by type", "New arrivals", "Shop by occasion" are now editable too.
+- `scripts/launch-check.mjs` lint warnings fixed (documented rule exception for fixed source paths).
+- **Restore drill on staging passed** (15-12-2026): D1 Time Travel restore to a timestamp removed a marker row, migrations intact (21 s). Export → scratch DB `sy-restore-test` → identical counts (36 tables, 18 triggers, 12 settings) → scratch DB deleted (14 s). Next drill: quarterly, on staging only (by design).
+- `PHONE_HASH_KEY`: `deploy.sh` now creates it once per environment if missing (never printed or overwritten). Staging has its key; production gets one on its first deploy.
+- CSP adds `media-src 'self' blob:` (admin reads reel files locally to take a still frame).

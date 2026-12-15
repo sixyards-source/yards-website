@@ -23,6 +23,7 @@ const selects = [
       <label for={name}>{label}</label>
       <select id={name} name={name} required={req}>
         {!req && <option value="">—</option>}
+        {req && !opts(kind).includes(String(v(name))) && <option value="" selected>Choose…</option>}
         {opts(kind).map((o) => <option selected={v(name) === o}>{o}</option>)}
       </select>
       {errors[name] && <p class="field-error">{errors[name]}</p>}

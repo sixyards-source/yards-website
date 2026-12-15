@@ -91,7 +91,7 @@ if (Astro.request.method === "POST") {
 }
 
 const [attrs, photos, priv] = await Promise.all([listAttributes(env.DB), listPhotos(env.DB, id), canCost ? getPrivate(env.DB, id) : null]);
-const next = SAREE_TRANSITIONS[saree.status].filter((s) => s !== "reserved");
+const next = SAREE_TRANSITIONS[saree.status].filter((s) => s !== "reserved" && !(saree.needsReview === 1 && (s === "available" || s === "coming_soon")));
 const LABEL: Partial<Record<SareeStatus, string>> = { available: "Publish (available)", coming_soon: "Publish as coming soon", withdrawn: "Withdraw", returned: "Mark returned" };
 ---
 <Admin title={`${saree.sku} · ${saree.title}`} error={error}>
@@ -102,6 +102,8 @@ const LABEL: Partial<Record<SareeStatus, string>> = { available: "Publish (avail
     <div class="card">
       <h2>Status</h2>
       {saree.status === "draft" && photos.length === 0 && <p class="muted small">Tip: add at least one photo before publishing.</p>}
+      {saree.needsReview === 1 && <div class="notice" role="note"><p><strong>Imported from Instagram, needs review.</strong> Check the SKU, price and every field (anything marked "Choose…" or "To confirm"), then press Save. Only then can it be published.</p>
+        {saree.importNote && <details><summary>Original caption</summary><p class="small pre">{saree.importNote}</p></details>}</div>}
       <div class="actions">{next.map((to) => (
         <form method="post" class="inline"><input type="hidden" name="intent" value="status" /><input type="hidden" name="to" value={to} />
           <button class:list={["btn", { danger: to === "withdrawn", outline: to !== "available" && to !== "withdrawn" }]} type="submit" data-confirm={to === "withdrawn" ? "Withdraw this piece? It disappears from the shop." : undefined}>{LABEL[to] ?? to}</button></form>

@@ -65,3 +65,10 @@ input[type="checkbox"], input[type="radio"] { width: 24px; min-height: 24px; }
 }
 .narrow { max-width: 260px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.badge.review { border-color: var(--warn); color: var(--warn); }
+.pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ig-list { margin-top: 1rem; }
+.ig-row { padding: .5rem 0; border-top: 1px solid var(--line); }
+.ig-row label { display: flex; gap: .75rem; align-items: center; }
+.ig-row img { width: 64px; height: 80px; object-fit: cover; border-radius: 4px; flex: none; }
+.ig-row span { min-width: 0; overflow-wrap: anywhere; }

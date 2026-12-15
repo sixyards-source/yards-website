@@ -28,6 +28,16 @@ for app in storefront admin; do
   ( cd "apps/$app" && npx wrangler deploy "${extra[@]}" )
 done
 
+# PHONE_HASH_KEY (keyed hash for order lookup by phone): created once if missing, never overwritten, never printed.
+# If listing fails, set -e stops here, so an existing key can never be replaced by mistake.
+secrets=$(cd apps/storefront && npx wrangler secret list --format json)
+if grep -q '"PHONE_HASH_KEY"' <<<"$secrets"; then
+  echo "PHONE_HASH_KEY already set."
+else
+  ( cd apps/storefront && openssl rand -hex 32 | npx wrangler secret put PHONE_HASH_KEY >/dev/null )
+  echo "PHONE_HASH_KEY created."
+fi
+
 # Smoke test: the deployed storefront must answer /health. Set SMOKE_URL (e.g. https://staging.sixyards.store) in CI once DNS exists.
 if [[ -n "${SMOKE_URL:-}" ]]; then
   curl --fail --silent --show-error --max-time 20 "$SMOKE_URL/health" | grep -q OK || { echo "Smoke test failed: $SMOKE_URL/health"; exit 1; }

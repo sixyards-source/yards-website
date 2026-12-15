@@ -6,7 +6,7 @@ import { guard, allowed, form } from "../lib/guard.ts";
 const g = guard(Astro, "content.write"); if (g) return g;
 const LABELS: Record<HomeTextKey, string> = {
   home_eyebrow: "Small line above the heading", home_heading: "Main heading", home_intro: "Intro text under the heading",
-  home_cta_primary: "Main button", home_cta_secondary: "Second button", home_how_title: "Steps section title",
+  home_cta_primary: "Main button", home_cta_secondary: "Second button", home_types_title: "Shop by type title", home_new_title: "New arrivals title", home_occasion_title: "Shop by occasion title", home_how_title: "Steps section title",
   home_step1_title: "Step 1 title", home_step1_text: "Step 1 text", home_step2_title: "Step 2 title", home_step2_text: "Step 2 text",
   home_step3_title: "Step 3 title", home_step3_text: "Step 3 text", home_step4_title: "Step 4 title", home_step4_text: "Step 4 text",
 };

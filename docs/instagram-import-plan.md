@@ -1,4 +1,4 @@
-# Plan: import older Instagram posts and reels into the catalogue
+# Instagram import of older posts and reels (built 15-12-2026)
 
 Goal: the owner does not re-upload old photos one by one. Older posts become draft listings that the owner reviews, assigns a SKU and publishes. New pieces keep the normal admin upload.
 
@@ -13,10 +13,10 @@ Goal: the owner does not re-upload old photos one by one. Older posts become dra
 2. The browser reads the posts and reels JSON: caption, date, and the list of media files per post (a carousel becomes one listing with up to 7 photos).
 3. Each post becomes a draft card:
    - Photos are resized to WebP in the browser (existing `toWebp`, EXIF and location removed).
-   - Reels: the browser takes one still frame as the cover photo. The video file itself is not uploaded (photos only, and it keeps R2 storage small). The listing keeps a "Watch on Instagram" link to the original reel (plain link, no Instagram scripts).
+   - Reels: the browser takes one still frame as the cover photo. The video file itself is not uploaded (photos only, and it keeps R2 storage small). The export does not include post links, so there is no automatic "Watch on Instagram" link.
    - Caption hints are filled in where they can be read: price ("$98" → S$98), fabric and weave words matched against the attribute lists, and an SKU if the caption contains one.
-4. Owner ticks the posts to import and presses Import. Each becomes a **draft** saree (hidden from the shop). Photos go to the R2 photo bucket.
-5. Review queue (Admin > Inventory, filter "From Instagram"): owner sets SKU, title, price, attributes and status (Available / Sold / Hidden), then publishes. Cost and floor price are entered here by the owner; they never come from Instagram.
+4. Owner ticks the posts to import and presses Import. Each becomes a **draft** saree (hidden from the shop), marked "needs review". Photos go to the R2 photo bucket through the normal photo upload (same checks).
+5. Review queue (Admin > Inventory, "Added from: Instagram import", "Needs review only"): owner sets SKU, title, price and attributes and presses Save. Publish buttons stay hidden, and a database trigger refuses publishing, until that save. Then publish, or Withdraw to hide it. Cost and floor price are entered by the owner; they never come from Instagram. Required fields the caption did not give show "Choose…".
 6. Re-running the import skips posts already imported (keyed by the post's media file names and date), so it is safe to run twice.
 
 ## Limits and safeguards
@@ -26,12 +26,12 @@ Goal: the owner does not re-upload old photos one by one. Older posts become dra
 - Captions are stored only as an internal note on the draft, not shown publicly until the owner writes the description.
 - Free tier only: the export, browser processing, R2 within its free 10 GB and D1 writes are all free.
 
-## Build steps (code)
-1. Migration: `instagram_imports` (post key, saree id, imported_at) and a `source` column on sarees (`instagram` / `manual`).
-2. Admin page with folder picker, JSON parser (export format), caption hint parser and video still-frame capture. Unit tests on sample export JSON.
-3. Upload through the existing photo upload route, in batches with progress and resume.
-4. Inventory filter "From Instagram" and a bulk "Mark as sold / Hidden" action.
-5. e2e test with a small fake export folder.
+## What was built
+- Migration `0007_instagram_import.sql`: `sarees.source`, `sarees.needs_review`, admin-only `sarees.import_note` (original caption), table `ig_imports`, trigger `trg_sarees_review_before_publish`.
+- `packages/shared/src/instagram.ts`: export parser (posts, carousels, reels, IGTV; repairs Instagram's escaped UTF-8; rejects `..` paths), caption hints. Unit tests.
+- `packages/db` `createIgDraft`, `importedPostKeys`; inventory filters `source` and `review`. Unit tests (dedupe, SKU from caption or generated `SY-IG-…`, publish blocked until saved).
+- Admin `/inventory/instagram` (inventory.write) and `scripts/instagram.ts`. e2e test with a fake export folder (photos, carousel, reel frame, re-run skips).
+- Not built: a "Sold archive" status for old sold pieces (needs an owner decision; today they can be withdrawn), bulk status changes.
 
 ## Needed from the owner
 - Confirm the shop account is the one to export (six.yard.stories).

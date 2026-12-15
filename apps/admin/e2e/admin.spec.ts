@@ -18,7 +18,7 @@ test("pages render with no console errors and no serious a11y issues", async ({ 
   const errors: string[] = [];
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await as(page, "owner");
-  for (const path of ["/", "/inventory", "/inventory/DEMO0000000000000000000001", "/orders", "/orders/new", "/holds", "/customers", "/subscribers", "/stories", "/stories/new", "/enquiries", "/reviews", "/content", "/audit"]) {
+  for (const path of ["/", "/inventory", "/inventory/DEMO0000000000000000000001", "/orders", "/orders/new", "/holds", "/customers", "/subscribers", "/stories", "/stories/new", "/enquiries", "/reviews", "/content", "/inventory/instagram", "/audit"]) {
     const res = await page.goto(path);
     expect(res?.status(), path).toBe(200);
     expect(res?.headers()["x-robots-tag"]).toContain("noindex");
@@ -136,4 +136,33 @@ test("owner can edit home page text and a blank resets to the default", async ({
   await page.getByLabel("Main heading").fill("");
   await page.getByRole("button", { name: "Save home page text" }).click();
   await expect(page.getByLabel("Main heading")).toHaveValue("Handcrafted sarees, one of each.");
+});
+
+test("Instagram import: drafts from an export folder, photos and reel frame, skip on re-run, publish blocked until reviewed", async ({ page }) => {
+  test.setTimeout(90_000);
+  const folder = new URL("./fixtures/ig-export", import.meta.url).pathname;
+  await as(page, "owner");
+  await page.goto("/inventory/instagram");
+  await page.locator("#ig-folder").setInputFiles(folder);
+  await expect(page.getByText("3 posts found: 3 new, 0 already imported.")).toBeVisible();
+  await expect(page.getByText("Silk blend banarasi with nath motifs", { exact: true })).toBeVisible(); // caption encoding repaired
+  await page.getByRole("button", { name: "Select all new posts" }).click();
+  await page.getByRole("button", { name: "Import selected" }).click();
+  await expect(page.getByText(/^Done: 3 imported/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Imported with 2 photos.")).toBeVisible();
+  await expect(page.getByText("Imported with 1 photos.")).toHaveCount(2); // single post and the reel's still frame
+
+  await page.goto("/inventory?source=instagram&review=1");
+  await expect(page.locator("tbody tr")).toHaveCount(3);
+  await page.getByRole("link", { name: /^SY-IG-/ }).first().click();
+  await expect(page.getByText("Imported from Instagram, needs review.")).toBeVisible();
+  await expect(page.locator('input[name="to"][value="available"]')).toHaveCount(0);
+  const refused = await page.evaluate(async () => (await fetch(location.pathname, { method: "POST", body: new URLSearchParams({ intent: "status", to: "available" }) })).text());
+  expect(refused).toContain("press Save before publishing it"); // the database refuses even a hand-made request
+  await page.reload();
+  await expect(page.locator(".badge.draft").first()).toBeVisible();
+
+  await page.goto("/inventory/instagram");
+  await page.locator("#ig-folder").setInputFiles(folder);
+  await expect(page.getByText("3 posts found: 0 new, 3 already imported.")).toBeVisible();
 });

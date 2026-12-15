@@ -1,0 +1,69 @@
+---
+import Admin from "../../layouts/Admin.astro";
+import { env } from "cloudflare:workers";
+import { listAttributes, importedPostKeys, createIgDraft, photoUsage, PHOTO_TOTAL_CAP_BYTES } from "@sy/db";
+import { guard, form } from "../../lib/guard.ts";
+const g = guard(Astro, "inventory.write"); if (g) return g;
+
+const attrs = await listAttributes(env.DB);
+const of = (kind: string) => attrs.filter((a) => a.kind === kind).map((a) => a.value);
+const pick = (kind: string, v: string | undefined) => (v && of(kind).includes(v) ? v : null);
+
+if (Astro.request.method === "POST") {
+  const f = await form(Astro.request);
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  if (f.intent !== "create") return json({ error: "bad_request" }, 400);
+  const postKey = (f.postKey ?? "").slice(0, 300);
+  const price = Number(f.priceCents);
+  const sku = (f.sku ?? "").toUpperCase();
+  if (!postKey || postKey.includes("<") || !/^(\d{4}-\d{2}-\d{2}T[\d:.]+Z)?$/.test(f.takenAt ?? "")) return json({ error: "bad_request" }, 400);
+  try {
+    const r = await createIgDraft(env.DB, Astro.locals.staff.id, {
+      postKey,
+      takenAt: f.takenAt ?? "",
+      caption: (f.caption ?? "").slice(0, 2200),
+      title: (f.title ?? "").replace(/[<>]/g, "").slice(0, 120),
+      sku: /^SY-[A-Z0-9-]{1,17}$/.test(sku) ? sku : null,
+      priceCents: Number.isInteger(price) && price >= 100 && price <= 10_000_000 ? price : null,
+      type: pick("type", f.type), fabric: pick("fabric", f.fabric), weave: pick("weave", f.weave),
+      bodyColour: pick("body_colour", f.bodyColour), occasion: pick("occasion", f.occasion),
+    });
+    return json(r);
+  } catch {
+    return json({ error: "failed" }, 500);
+  }
+}
+
+const [keys, used] = await Promise.all([importedPostKeys(env.DB), photoUsage(env.DB)]);
+const data = {
+  imported: keys,
+  attrs: { type: of("type"), fabric: of("fabric"), weave: of("weave"), colour: of("body_colour"), occasion: of("occasion") },
+  freeBytes: Math.max(0, PHOTO_TOTAL_CAP_BYTES - used.bytes),
+};
+const mb = (b: number) => `${(b / 1024 / 1024).toFixed(0)} MB`;
+---
+<Admin title="Import from Instagram">
+  <section class="card">
+    <h2>1. Get your Instagram export</h2>
+    <ol class="small">
+      <li>In Instagram: Accounts Center → Your information and permissions → Export your information → Export to device.</li>
+      <li>Choose the shop account. Under Customise information pick only <strong>Content</strong> (posts and reels). Date range: All time. Format: <strong>JSON</strong>. Media quality: <strong>High</strong>.</li>
+      <li>When Instagram emails the link, download the ZIP and unzip it on this computer. Keep it private.</li>
+    </ol>
+  </section>
+  <section class="card" id="ig-import" data-ig={JSON.stringify(data)}>
+    <h2>2. Pick the unzipped folder</h2>
+    <p class="small muted">Nothing leaves this computer until you press Import. Photos are resized here and location data is removed. For reels, one still picture is saved, not the video. Photo space left: {mb(data.freeBytes)} of {mb(PHOTO_TOTAL_CAP_BYTES)}.</p>
+    <label for="ig-folder">Instagram export folder</label>
+    <input id="ig-folder" type="file" multiple />
+    <p data-ig-status role="status" class="small"></p>
+    <div class="actions" hidden data-ig-actions>
+      <button class="btn outline" type="button" data-ig-all>Select all new posts</button>
+      <button class="btn outline" type="button" data-ig-none>Clear selection</button>
+      <button class="btn" type="button" data-ig-go>Import selected</button>
+    </div>
+    <p class="small muted" hidden data-ig-note>Each post becomes a hidden draft marked "needs review". Open it, check the SKU, price and details, press Save, then publish. Posts already imported are skipped.</p>
+    <ul class="plain ig-list" data-ig-list></ul>
+  </section>
+  <script src="../../scripts/instagram.ts"></script>
+</Admin>

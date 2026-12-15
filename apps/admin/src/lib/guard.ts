@@ -47,6 +47,7 @@ export const errText = (e: unknown): string => {
     not_found: "Not found.",
   };
   if (code.startsWith("Illegal")) return "That status change is not allowed.";
+  if (code.includes("needs_review")) return "This piece came from Instagram. Check its details and press Save before publishing it.";
   if (code.includes("UNIQUE") && code.includes("sku")) return "That SKU already exists.";
   if (code.includes("UNIQUE") && code.includes("slug")) return "That web address (slug) is already used.";
   return map[code] ?? "Something went wrong. Nothing was changed.";

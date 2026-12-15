@@ -9,16 +9,19 @@ export interface AdminSaree {
   weave: string; origin: string; bodyColour: string; borderColour: string; design: string; occasion: string;
   zari: string; blouse: string; lengthCm: number; weightG: number | null; priceCents: number;
   status: SareeStatus; location: "SG" | "IN"; publishedAt: string | null; updatedAt: string; version: number;
-  photoCount: number;
+  photoCount: number; source: "manual" | "instagram"; needsReview: number; importNote: string;
 }
 
 const ADMIN_COLUMNS = `s.id, s.sku, s.slug, s.title, s.story, s.type, s.fabric, s.weave, s.origin, s.body_colour AS bodyColour,
   s.border_colour AS borderColour, s.design, s.occasion, s.zari, s.blouse, s.length_cm AS lengthCm, s.weight_g AS weightG,
   s.price_cents AS priceCents, s.status, s.location, s.published_at AS publishedAt, s.updated_at AS updatedAt, s.version,
+  s.source, s.needs_review AS needsReview, s.import_note AS importNote,
   (SELECT count(*) FROM photos p WHERE p.saree_id = s.id) AS photoCount`;
 const SQL_LIST = `SELECT ${ADMIN_COLUMNS} FROM sarees s
   WHERE (?1 = '' OR s.status = ?1)
     AND (?2 = '' OR instr(lower(s.sku || ' ' || s.title), lower(?2)) > 0)
+    AND (?5 = '' OR s.source = ?5)
+    AND (?6 = 0 OR s.needs_review = 1)
   ORDER BY s.updated_at DESC LIMIT ?3 OFFSET ?4`;
 const SQL_GET = `SELECT ${ADMIN_COLUMNS} FROM sarees s WHERE s.id = ?`;
 const SQL_INSERT = `INSERT INTO sarees (id, sku, slug, title, story, type, fabric, weave, origin, body_colour, border_colour,
@@ -26,7 +29,7 @@ const SQL_INSERT = `INSERT INTO sarees (id, sku, slug, title, story, type, fabri
   VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)`;
 const SQL_UPDATE = `UPDATE sarees SET sku = ?2, slug = ?3, title = ?4, story = ?5, type = ?6, fabric = ?7, weave = ?8, origin = ?9,
   body_colour = ?10, border_colour = ?11, design = ?12, occasion = ?13, zari = ?14, blouse = ?15, length_cm = ?16,
-  weight_g = ?17, price_cents = ?18, location = ?19, version = version + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+  weight_g = ?17, price_cents = ?18, location = ?19, needs_review = 0, version = version + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
   WHERE id = ?1 AND version = ?20`;
 const SQL_STATUS = `UPDATE sarees SET status = ?2, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'),
   published_at = CASE WHEN ?2 IN ('available','coming_soon') THEN coalesce(published_at, strftime('%Y-%m-%dT%H:%M:%fZ','now')) ELSE published_at END,
@@ -40,8 +43,8 @@ const values = (id: string, s: SareeInput) => [
   s.borderColour, s.design, s.occasion, s.zari, s.blouse, s.lengthCm, s.weightG, s.priceCents, s.location,
 ];
 
-export async function listAdmin(db: Db, opts: { status?: string; q?: string; limit?: number; offset?: number } = {}) {
-  const r = await db.prepare(SQL_LIST).bind(opts.status ?? "", opts.q ?? "", opts.limit ?? 50, opts.offset ?? 0).all<AdminSaree>();
+export async function listAdmin(db: Db, opts: { status?: string; q?: string; source?: "" | "manual" | "instagram"; review?: boolean; limit?: number; offset?: number } = {}) {
+  const r = await db.prepare(SQL_LIST).bind(opts.status ?? "", opts.q ?? "", opts.limit ?? 50, opts.offset ?? 0, opts.source ?? "", opts.review ? 1 : 0).all<AdminSaree>();
   return r.results;
 }
 
@@ -101,9 +104,9 @@ export async function belowFloor(db: Db, id: string, priceCents: number): Promis
 // ───────── Photos ─────────
 export const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 export const PHOTO_MAX_PER_SAREE = 7;
-const PHOTO_TOTAL_CAP_BYTES = 2 * 1024 ** 3;
+export const PHOTO_TOTAL_CAP_BYTES = 2 * 1024 ** 3;
 
-async function photoUsage(db: Db): Promise<{ bytes: number }> {
+export async function photoUsage(db: Db): Promise<{ bytes: number }> {
   const r = await db.prepare("SELECT coalesce(sum(bytes), 0) AS bytes FROM photos").first<{ bytes: number }>();
   return { bytes: r?.bytes ?? 0 };
 }
@@ -149,4 +152,53 @@ export async function addAttribute(db: Db, actor: string, kind: string, value: s
 export async function removeAttribute(db: Db, actor: string, kind: string, value: string) {
   await db.prepare("DELETE FROM attributes WHERE kind = ? AND value = ?").bind(kind, value).run();
   await audit(db, { actor, action: "attribute.remove", target: kind, details: { value } });
+}
+
+// ───────── Instagram import (backfill of older posts) ─────────
+export interface IgDraftInput {
+  postKey: string; takenAt: string; caption: string;
+  title: string; sku: string | null; priceCents: number | null;
+  type: string | null; fabric: string | null; weave: string | null; bodyColour: string | null; occasion: string | null;
+}
+/** Value used for required fields the caption did not give. The piece stays a draft until the owner saves real values. */
+export const TO_CONFIRM = "To confirm";
+
+/** Post keys already imported, so the import page can skip them. */
+export async function importedPostKeys(db: Db): Promise<string[]> {
+  return (await db.prepare("SELECT post_key FROM ig_imports").all<{ post_key: string }>()).results.map((r) => r.post_key);
+}
+
+/**
+ * Creates one draft saree for an Instagram post, marked "needs review" (a trigger blocks publishing until the owner saves it).
+ * Returns { id, created: false } when the post was imported before.
+ */
+export async function createIgDraft(db: Db, actor: string, p: IgDraftInput): Promise<{ id: string | null; created: boolean }> {
+  const prev = await db.prepare("SELECT saree_id FROM ig_imports WHERE post_key = ?").bind(p.postKey).first<{ saree_id: string | null }>();
+  if (prev) return { id: prev.saree_id, created: false };
+  const day = /^\d{4}-\d{2}-\d{2}/.test(p.takenAt) ? p.takenAt.slice(0, 10).split("-").reverse().join("-") : "";
+  const title = p.title.trim().length >= 3 ? p.title.trim().slice(0, 120) : `Instagram post ${day}`.trim();
+  const free = p.sku ? !(await db.prepare("SELECT 1 FROM sarees WHERE sku = ?").bind(p.sku).first()) : false;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const id = randomId();
+    const sku = free && attempt === 0 && p.sku ? p.sku : `SY-IG-${id.slice(-8)}`;
+    try {
+      await db.batch([
+        db.prepare(`INSERT INTO sarees (id, sku, slug, title, type, fabric, weave, body_colour, occasion, price_cents, source, needs_review, import_note)
+          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'instagram', 1, ?11)`)
+          .bind(id, sku, slugify(title, sku), title, p.type ?? TO_CONFIRM, p.fabric ?? TO_CONFIRM, p.weave ?? "", p.bodyColour ?? TO_CONFIRM,
+            p.occasion ?? "", p.priceCents ?? 100, p.caption.slice(0, 2200)),
+        db.prepare("INSERT INTO ig_imports (post_key, saree_id) VALUES (?, ?)").bind(p.postKey, id),
+      ]);
+      await audit(db, { actor, action: "saree.import_instagram", target: id, details: { sku } });
+      return { id, created: true };
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      if (msg.includes("post_key") || msg.includes("ig_imports")) {
+        const again = await db.prepare("SELECT saree_id FROM ig_imports WHERE post_key = ?").bind(p.postKey).first<{ saree_id: string | null }>();
+        return { id: again?.saree_id ?? null, created: false };
+      }
+      if (!msg.includes("UNIQUE")) throw e;
+    }
+  }
+  throw new Error("sku_retry");
 }
