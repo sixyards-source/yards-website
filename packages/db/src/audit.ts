@@ -1,12 +1,8 @@
 /** Append-only, hash-chained audit log. Details carry ids only, never customer PII. */
+import { sha256Hex } from "@sy/shared";
 import type { Db } from "./db.ts";
 
 const GENESIS = "0".repeat(64);
-
-async function sha256Hex(text: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 export interface AuditEntry {
   actor: string;

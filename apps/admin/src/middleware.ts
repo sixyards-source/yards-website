@@ -50,6 +50,5 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 
   const res = await next();
   if (session.fresh) res.headers.append("set-cookie", setCookie(cname, session.token, { maxAge: 12 * 3600, secure, sameSite: "Strict" }));
-  if (!res.headers.has("cache-control")) res.headers.set("cache-control", "no-store");
   return res;
 });

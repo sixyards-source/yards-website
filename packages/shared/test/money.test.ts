@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addCents, cents, formatSGD, parseSGD } from "../src/money.ts";
+import { cents, formatSGD, parseSGD } from "../src/money.ts";
 
 describe("money", () => {
   it("rejects floats, negatives and unsafe ints", () => {
@@ -18,5 +18,4 @@ describe("money", () => {
     expect(parseSGD("1,098.00")).toBe(109800);
     for (const bad of ["", "abc", "1.234", "-5", "1e3", "98.", " $"]) expect(() => parseSGD(bad)).toThrow();
   });
-  it("adds", () => expect(addCents(cents(100), cents(250))).toBe(350));
 });

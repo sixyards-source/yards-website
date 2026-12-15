@@ -5,9 +5,6 @@ export const SAREE_STATUSES = [
 ] as const;
 export type SareeStatus = (typeof SAREE_STATUSES)[number];
 
-export const RESERVATION_STATUSES = ["active", "converted", "expired", "released"] as const;
-export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
-
 export const ORDER_STATUSES = [
   "pending_payment", "paid", "packed", "shipped", "delivered", "completed",
   "cancelled", "expired",
@@ -25,13 +22,6 @@ export const SAREE_TRANSITIONS: Machine<SareeStatus> = {
   sold: ["returned", "withdrawn"],
   returned: ["available", "withdrawn"],
   withdrawn: [],
-};
-
-export const RESERVATION_TRANSITIONS: Machine<ReservationStatus> = {
-  active: ["converted", "expired", "released"],
-  converted: [],
-  expired: [],
-  released: [],
 };
 
 export const ORDER_TRANSITIONS: Machine<OrderStatus> = {

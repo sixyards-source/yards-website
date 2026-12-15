@@ -75,6 +75,16 @@ describe("orders and holds", () => {
     await expect(confirmPayment(db, OWNER, a.id, { reference: "", reason: "" })).rejects.toThrow("bad_state");
   });
 
+  it("an order can hold only one payment, so a racing second confirmation fails as a whole", async () => {
+    const db = seededDb();
+    const a = await createOrder(db, KEY, order([ID1]));
+    await confirmPayment(db, OWNER, a.id, { reference: "R1", reason: "ok" });
+    // What the second of two simultaneous confirmations would write after both read "pending_payment":
+    expect(() => db.raw.prepare("INSERT INTO payments (id, order_id, kind, amount_cents, reference, reason, actor) VALUES ('X', ?, 'payment', 100, 'R2', '', 'o')").run(a.id))
+      .toThrow("UNIQUE constraint failed: payments");
+    expect(db.raw.prepare("SELECT count(*) AS n FROM invoices").get()).toEqual({ n: 1 });
+  });
+
   it("rejects payment and releases holds", async () => {
     const db = seededDb();
     const a = await createOrder(db, KEY, order([ID1]));

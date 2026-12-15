@@ -1,8 +1,7 @@
 /** Staff accounts (identity comes from Cloudflare Access; role and TOTP live here). */
-import { randomId, type Role } from "@sy/shared";
+import { randomId, randomToken, sha256Hex, type Role } from "@sy/shared";
 import { addMinutes, nowIso, type Db } from "./db.ts";
 import { audit } from "./audit.ts";
-import { sha256Hex } from "./customers.ts";
 
 export interface Staff { id: string; email: string; role: Role; active: boolean; totpSecret: string | null }
 
@@ -42,9 +41,7 @@ export async function staffSession(db: Db, staffId: string, token: string | unde
       .bind(await sha256Hex(token), staffId, nowIso()).first<{ s: string | null }>();
     if (r) return { token, steppedUpUntil: r.s, fresh: false };
   }
-  const b = new Uint8Array(32);
-  crypto.getRandomValues(b);
-  const t = btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const t = randomToken();
   await db.batch([
     db.prepare("DELETE FROM staff_sessions WHERE expires_at < ?").bind(nowIso()),
     db.prepare("INSERT INTO staff_sessions (token_hash, staff_id, expires_at) VALUES (?, ?, ?)").bind(await sha256Hex(t), staffId, addMinutes(new Date(), 12 * 60).toISOString()),

@@ -12,3 +12,4 @@ export * from "./webp.ts";
 export * from "./oidc.ts";
 export * from "./format.ts";
 export * from "./instagram.ts";
+export * from "./crypto.ts";

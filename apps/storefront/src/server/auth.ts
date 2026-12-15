@@ -7,7 +7,7 @@ import {
   generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse,
   type RegistrationResponseJSON, type AuthenticationResponseJSON,
 } from "@simplewebauthn/server";
-import { readCookie, checkIdClaims, securityEvent, type IdClaims } from "@sy/shared";
+import { readCookie, checkIdClaims, securityEvent, b64url, fromB64url, sha256, randomToken, type IdClaims } from "@sy/shared";
 import {
   createCustomer, createSession, endSession, endAllSessions, putChallenge, takeChallenge, addPasskey, getPasskey, bumpPasskey,
   customerByGoogle, linkGoogle, recordConsent, removePasskey, rateLimit, type Db,
@@ -21,8 +21,6 @@ type CloudflareEnv = globalThis.Env;
 const db = (c: Context<Env>) => c.env.DB as unknown as Db;
 const RP_NAME = "Six Yards by Shraddha";
 const rp = (c: Context<Env>) => { const u = new URL(c.req.url); return { id: u.hostname, origin: u.origin }; };
-const b64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const fromB64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")), (ch) => ch.charCodeAt(0));
 
 async function signIn(c: Context<Env>, customerId: string) {
   const s = await createSession(db(c), customerId);
@@ -121,18 +119,15 @@ auth.post("/passkey/remove", async (c) => {
 const GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
 
-async function s256(verifier: string): Promise<string> {
-  return b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
-}
-const rand = (n = 32) => { const b = new Uint8Array(n); crypto.getRandomValues(b); return b64url(b); };
+const s256 = async (verifier: string): Promise<string> => b64url(await sha256(verifier));
 
 auth.get("/google/start", async (c) => {
   const env = c.env as CloudflareEnv & { GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string };
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return c.redirect("/account?error=google_unavailable", 303);
   const me = await currentCustomer(db(c), c.req.raw);
-  const state = rand();
-  const nonce = rand();
-  const verifier = rand(48);
+  const state = randomToken();
+  const nonce = randomToken();
+  const verifier = randomToken();
   const ch = await putChallenge(db(c), "oidc", { state, nonce, verifier, customerId: me?.id ?? "" });
   c.header("set-cookie", challengeSetCookie(c.req.raw, ch), { append: true });
   const params = new URLSearchParams({

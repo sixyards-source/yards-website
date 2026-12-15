@@ -1,12 +1,11 @@
 ---
-import { readForm } from "@sy/shared";
 import Shop from "../../layouts/Shop.astro";
 import Icon from "../../components/Icon.astro";
 import AccountNav from "../../components/AccountNav.astro";
 import { db } from "../../lib/data.ts";
 import { message, dmy } from "../../lib/format.ts";
 import { passkeysFor, updateProfile } from "@sy/db";
-import { sgPhone, z } from "@sy/shared";
+import { sgPhone, z, readForm } from "@sy/shared";
 const me = Astro.locals.customer;
 let { ok, error } = message(Astro.url);
 if (me && Astro.request.method === "POST") {

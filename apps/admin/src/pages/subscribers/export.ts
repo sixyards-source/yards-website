@@ -1,10 +1,10 @@
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
 import { listSubscribers, toCsv } from "@sy/db";
-import { can } from "@sy/shared";
+import { permitted } from "../../lib/guard.ts";
 
 export const GET: APIRoute = async ({ locals }) => {
-  if (!can({ role: locals.staff.role, active: true }, "customers.pii.read")) return new Response("Forbidden", { status: 403 });
+  if (!permitted(locals, "customers.pii.read")) return new Response("Forbidden", { status: 403 });
   const rows = await listSubscribers(env.DB);
   const csv = toCsv(rows.map((r) => ({ email: r.email, interests: (JSON.parse(r.interests) as string[]).join(" "), joined: r.createdAt.slice(0, 10) })));
   return new Response(csv || "email,interests,joined\n", {

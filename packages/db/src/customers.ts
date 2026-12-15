@@ -1,20 +1,10 @@
 /** Customer accounts, sessions, passkeys, wishlist, addresses, consents, export and erasure (PDPA). */
-import { randomId } from "@sy/shared";
+import { randomId, randomToken, sha256Hex } from "@sy/shared";
 import { addMinutes, nowIso, type Db } from "./db.ts";
 import { audit } from "./audit.ts";
 
 export const SESSION_DAYS = 30;
 
-export async function sha256Hex(text: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-const token = (): string => {
-  const b = new Uint8Array(32);
-  crypto.getRandomValues(b);
-  return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-};
 
 // ───────── Customers ─────────
 export interface Customer { id: string; name: string; phone: string; email: string | null; googleSub: string | null; createdAt: string }
@@ -46,7 +36,7 @@ export async function updateProfile(db: Db, id: string, p: { name: string; phone
 
 // ───────── Sessions (only the SHA-256 of the token is stored) ─────────
 export async function createSession(db: Db, customerId: string): Promise<{ token: string; expiresAt: string }> {
-  const t = token();
+  const t = randomToken();
   const expiresAt = addMinutes(new Date(), SESSION_DAYS * 1440).toISOString();
   await db.batch([
     db.prepare("INSERT INTO sessions (token_hash, customer_id, expires_at) VALUES (?, ?, ?)").bind(await sha256Hex(t), customerId, expiresAt),
@@ -75,7 +65,7 @@ export async function endAllSessions(db: Db, customerId: string): Promise<void> 
 
 // ───────── Auth challenges (single use, 5 minutes) ─────────
 export async function putChallenge(db: Db, kind: "webauthn_reg" | "webauthn_auth" | "oidc", data: Record<string, string>): Promise<string> {
-  const id = token();
+  const id = randomToken();
   await db.batch([
     db.prepare("DELETE FROM auth_challenges WHERE expires_at < ?").bind(nowIso()),
     db.prepare("INSERT INTO auth_challenges (id, kind, data, expires_at) VALUES (?, ?, ?, ?)").bind(id, kind, JSON.stringify(data), addMinutes(new Date(), 5).toISOString()),

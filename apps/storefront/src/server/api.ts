@@ -14,7 +14,6 @@ api.use("*", async (c, next) => {
   c.header("cache-control", "no-store");
 });
 
-api.get("/health", (c) => c.json({ ok: true }));
 api.route("/auth", auth);
 
 /** Signed-in wishlist. Guests keep theirs on the device; it merges here on sign-in. */

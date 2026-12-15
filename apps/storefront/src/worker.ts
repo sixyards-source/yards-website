@@ -1,8 +1,7 @@
 import { handle } from "@astrojs/cloudflare/handler";
 import type { Db } from "@sy/db";
 import { api } from "./server/api.ts";
-import { withSecurityHeaders } from "./server/security.ts";
-import { isSameOriginWrite, securityEvent } from "@sy/shared";
+import { isSameOriginWrite, securityEvent, withSecurityHeaders } from "@sy/shared";
 import { servePhoto } from "./server/media.ts";
 import { sitemap } from "./server/sitemap.ts";
 import { runScheduled } from "./server/scheduled.ts";

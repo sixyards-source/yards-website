@@ -30,11 +30,11 @@ done
 
 # PHONE_HASH_KEY (keyed hash for order lookup by phone): created once if missing, never overwritten, never printed.
 # If listing fails, set -e stops here, so an existing key can never be replaced by mistake.
-secrets=$(cd apps/storefront && npx wrangler secret list --format json)
+secrets=$(cd apps/storefront && npx wrangler secret list --format json $envflag)
 if grep -q '"PHONE_HASH_KEY"' <<<"$secrets"; then
   echo "PHONE_HASH_KEY already set."
 else
-  ( cd apps/storefront && openssl rand -hex 32 | npx wrangler secret put PHONE_HASH_KEY >/dev/null )
+  ( cd apps/storefront && openssl rand -hex 32 | npx wrangler secret put PHONE_HASH_KEY $envflag >/dev/null )
   echo "PHONE_HASH_KEY created."
 fi
 

@@ -64,7 +64,6 @@ export const checkoutInput = z.object({
     if (!v.postalCode) ctx.addIssue({ code: "custom", path: ["postalCode"], message: "Enter a 6-digit postal code" });
   }
 });
-export type CheckoutInput = z.infer<typeof checkoutInput>;
 
 export const trackInput = z.object({
   order: z.string().trim().regex(/^\d{4,7}$/, "Enter your order number"),

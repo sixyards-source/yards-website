@@ -1,22 +1,25 @@
-import { readForm } from "@sy/shared";
 /** Route guards and small form helpers for admin pages. */
 import type { AstroGlobal } from "astro";
-import { can, dmy as sharedDmy, STEP_UP, type Action } from "@sy/shared";
+import { can, dmy as sharedDmy, readForm, STEP_UP, type Action } from "@sy/shared";
+
+/** Staff reaching a page are already active (middleware); this checks the role's grants. */
+export const allowed = (Astro: AstroGlobal, action: Action): boolean => can({ role: Astro.locals.staff.role, active: true }, action);
+
+/** For API endpoints (no redirect possible): role grant plus a fresh step-up where the action needs one. */
+export const permitted = (locals: App.Locals, action: Action): boolean =>
+  can({ role: locals.staff.role, active: true }, action) && (!STEP_UP.has(action) || locals.steppedUp);
 
 /** Returns a Response to send instead of the page when the staff member may not do `action`. */
 export function guard(Astro: AstroGlobal, action: Action): Response | null {
-  const { staff, steppedUp } = Astro.locals;
-  if (!can({ role: staff.role, active: true }, action)) {
+  if (!allowed(Astro, action)) {
     return new Response("You do not have access to this page.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8" } });
   }
-  if (STEP_UP.has(action) && !steppedUp) {
+  if (STEP_UP.has(action) && !Astro.locals.steppedUp) {
     const next = `${Astro.url.pathname}${Astro.url.search}`;
     return Astro.redirect(`/stepup?${new URLSearchParams({ next })}`, 303);
   }
   return null;
 }
-
-export const allowed = (Astro: AstroGlobal, action: Action): boolean => can({ role: Astro.locals.staff.role, active: true }, action);
 
 export async function form(request: Request): Promise<Record<string, string>> {
   const fd = await readForm(request);
@@ -26,7 +29,7 @@ export async function form(request: Request): Promise<Record<string, string>> {
 }
 
 /** Fixed flash messages: the URL only carries a key, never text that gets reflected. */
-export const FLASH: Record<string, string> = {
+const FLASH: Record<string, string> = {
   saved: "Saved.", created: "Created.", imported: "Import complete.", paid: "Payment confirmed. The pieces are now sold.",
   rejected: "Order cancelled and pieces released.", extended: "Hold extended.", status: "Status updated.", refunded: "Refund recorded.",
   held: "Piece held.", released: "Hold released.", photo: "Photo added.", removed: "Removed.", stepped: "Verified for 15 minutes.",
@@ -58,4 +61,3 @@ export const dmy = (iso: string | null | undefined): string => sharedDmy(iso, tr
 
 export const mask = (s: string): string => (s.length <= 4 ? "••••" : `${"•".repeat(Math.max(0, s.length - 4))}${s.slice(-4)}`);
 
-export { phoneKey } from "@sy/shared";

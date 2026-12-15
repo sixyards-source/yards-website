@@ -1,4 +1,5 @@
 /** Staff authentication helpers: Cloudflare Access JWT (RS256) verification and TOTP (RFC 6238) step-up. */
+import { fromB64url } from "./crypto.ts";
 const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
 export function base32Encode(bytes: Uint8Array): string {
@@ -59,11 +60,7 @@ export const otpauthUri = (secret: string, account: string): string =>
   `otpauth://totp/${encodeURIComponent(`Six Yards admin:${account}`)}?${new URLSearchParams({ secret, issuer: "Six Yards admin", algorithm: "SHA1", digits: "6", period: "30" })}`;
 
 // ───────── Cloudflare Access ─────────
-const b64urlToBytes = (s: string): Uint8Array => {
-  const b = atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "="));
-  return Uint8Array.from(b, (c) => c.charCodeAt(0));
-};
-const b64urlJson = <T>(s: string): T => JSON.parse(new TextDecoder().decode(b64urlToBytes(s))) as T;
+const b64urlJson = <T>(s: string): T => JSON.parse(new TextDecoder().decode(fromB64url(s))) as T;
 
 interface Jwk { kid: string; kty: string; n: string; e: string; alg?: string }
 let jwksCache: { at: number; teamDomain: string; keys: Jwk[] } | null = null;
@@ -101,7 +98,7 @@ export async function verifyAccessJwt(token: string | null, teamDomain: string, 
   if (!jwk && jwksCache && now - jwksCache.at > 300_000 && (await load())) jwk = jwksCache.keys.find((k) => k.kid === header.kid);
   if (!jwk) return null;
   const key = await crypto.subtle.importKey("jwk", { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
-  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64urlToBytes(s) as BufferSource, new TextEncoder().encode(`${h}.${p}`));
+  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, fromB64url(s), new TextEncoder().encode(`${h}.${p}`));
   return ok && typeof claims.email === "string" ? claims.email.toLowerCase() : null;
 }
 

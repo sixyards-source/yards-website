@@ -3,7 +3,7 @@
  * one active hold per saree, holds only on available SG pieces, totals add up, history is append-only.
  * Every multi-step change is one D1 batch (atomic).
  */
-import { assertTransition, ORDER_TRANSITIONS, paymentReference, randomId, type OrderStatus } from "@sy/shared";
+import { assertTransition, hmacSha256Hex, ORDER_TRANSITIONS, paymentReference, randomId, type OrderStatus } from "@sy/shared";
 import { addMinutes, isDbError, nowIso, type Db, type Stmt } from "./db.ts";
 import { audit } from "./audit.ts";
 import { getSettings } from "./settings.ts";
@@ -16,11 +16,7 @@ export class OrderError extends Error {
 }
 
 /** HMAC of the normalised phone: lets customers track orders without us scanning or logging phones. */
-async function phoneHash(key: string, phone: string): Promise<string> {
-  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(phone.replace(/\D/g, "").slice(-8)));
-  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
+const phoneHash = (key: string, phone: string): Promise<string> => hmacSha256Hex(key, phone.replace(/\D/g, "").slice(-8));
 
 export interface NewOrder {
   items: string[];
@@ -194,7 +190,7 @@ export async function confirmPayment(db: Db, actor: string, id: string, p: { ref
   const active = await db.prepare("SELECT count(*) AS n FROM reservations WHERE order_id = ? AND status = 'active'").bind(id).first<{ n: number }>();
   const items = await db.prepare("SELECT count(*) AS n FROM order_items WHERE order_id = ?").bind(id).first<{ n: number }>();
   if ((active?.n ?? 0) !== (items?.n ?? -1)) throw new OrderError("not_available");
-  await db.batch([
+  const confirm = db.batch([
     transition(db, id, from, "paid"),
     db.prepare("INSERT INTO payments (id, order_id, kind, amount_cents, reference, reason, actor) VALUES (?, ?, 'payment', ?, ?, ?, ?)")
       .bind(randomId(), id, total?.t ?? 0, p.reference, p.reason, actor),
@@ -203,6 +199,12 @@ export async function confirmPayment(db: Db, actor: string, id: string, p: { ref
     db.prepare(`INSERT INTO invoices (number, kind, order_id, amount_cents) SELECT 'INV-' || printf('%06d', value), 'invoice', ?, ? FROM counters WHERE name = 'invoice'`)
       .bind(id, total?.t ?? 0),
   ]);
+  try {
+    await confirm;
+  } catch (err) {
+    if (isDbError(err, "UNIQUE constraint failed: payments")) throw new OrderError("bad_state"); // already confirmed by someone else
+    throw err;
+  }
   await audit(db, { actor, action: "order.paid", target: id, details: { reference: p.reference } });
 }
 
@@ -284,8 +286,9 @@ export async function refund(db: Db, actor: string, id: string, r: { amountCents
 
 // ───────── Returns ─────────
 export async function requestReturn(db: Db, customerId: string | null, id: string, reason: string, photoKeys: string[], windowDays: number): Promise<string> {
-  const o = await db.prepare("SELECT status, updated_at AS at FROM orders WHERE id = ?").bind(id).first<{ status: OrderStatus; at: string }>();
-  if (!o || o.status !== "delivered") throw new OrderError("bad_state");
+  const o = await db.prepare(`SELECT o.status, (SELECT max(at) FROM order_events e WHERE e.order_id = o.id AND e.to_status = 'delivered') AS at
+    FROM orders o WHERE o.id = ?`).bind(id).first<{ status: OrderStatus; at: string | null }>();
+  if (!o || o.status !== "delivered" || !o.at) throw new OrderError("bad_state");
   if (Date.now() - Date.parse(o.at) > windowDays * 86_400_000) throw new OrderError("bad_state");
   const rid = randomId();
   await db.batch([

@@ -1,14 +1,12 @@
 ---
-import { readForm } from "@sy/shared";
 import Admin from "../../layouts/Admin.astro";
 import SareeForm from "../../components/SareeForm.astro";
 import { env } from "cloudflare:workers";
 import { getAdmin, updateSaree, setSareeStatus, listAttributes, listPhotos, addPhoto, removePhoto, movePhoto, getPrivate, setPrivate,
   belowFloor, holdForDm, PHOTO_MAX_BYTES } from "@sy/db";
-import { SAREE_TRANSITIONS, formatSGD, cents, parseSGD, randomId, sareePrivateInput, fieldErrors, type SareeStatus } from "@sy/shared";
+import { SAREE_TRANSITIONS, formatSGD, cents, parseSGD, randomId, sareePrivateInput, fieldErrors, readForm, inspectWebp, type SareeStatus } from "@sy/shared";
 import { guard, allowed, form, errText, dmy } from "../../lib/guard.ts";
 import { parseSareeForm } from "../../lib/forms.ts";
-import { inspectWebp } from "@sy/shared";
 
 const g = guard(Astro, "inventory.read"); if (g) return g;
 const id = Astro.params.id ?? "";

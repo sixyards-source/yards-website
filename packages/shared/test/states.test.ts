@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ORDER_STATUSES, ORDER_TRANSITIONS, SAREE_STATUSES, SAREE_TRANSITIONS, RESERVATION_TRANSITIONS,
+  ORDER_STATUSES, ORDER_TRANSITIONS, SAREE_STATUSES, SAREE_TRANSITIONS,
   assertTransition, canTransition, isReservable, IllegalTransitionError,
 } from "../src/states.ts";
 
@@ -12,7 +12,6 @@ describe("state machines", () => {
   it("illegal transitions throw", () => {
     expect(() => assertTransition("order", ORDER_TRANSITIONS, "pending_payment", "shipped")).toThrow(IllegalTransitionError);
     expect(() => assertTransition("saree", SAREE_TRANSITIONS, "sold", "available")).toThrow();
-    expect(() => assertTransition("reservation", RESERVATION_TRANSITIONS, "expired", "active")).toThrow();
   });
   it("legal transitions pass", () => {
     expect(canTransition(ORDER_TRANSITIONS, "paid", "packed")).toBe(true);

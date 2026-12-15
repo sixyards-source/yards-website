@@ -8,10 +8,6 @@ export function cents(value: number): Cents {
   return value as Cents;
 }
 
-export function addCents(...values: readonly Cents[]): Cents {
-  return cents(values.reduce<number>((sum, v) => sum + v, 0));
-}
-
 /** "S$98.00" (en-SG). */
 export function formatSGD(value: Cents): string {
   const dollars = Math.floor(value / 100);

@@ -6,7 +6,7 @@ Rule: every direct dependency is justified here, pinned exactly, released at lea
 |---|---|---|---|
 | astro | storefront | Server-rendered pages, minimal client JS | MIT |
 | @astrojs/cloudflare | storefront | Astro adapter for Workers | MIT |
-| hono | storefront (later admin) | Small router for the JSON API | MIT |
+| hono | storefront | Small router for the JSON API | MIT |
 | zod | shared | Strict input validation (S7) | MIT |
 | wrangler | dev | Cloudflare build, dev, deploy | MIT/Apache-2.0 |
 | typescript | dev | Strict typing | Apache-2.0 |

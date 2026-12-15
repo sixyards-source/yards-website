@@ -1,11 +1,10 @@
 ---
-import { readForm } from "@sy/shared";
 import Shop from "../../layouts/Shop.astro";
 import AccountNav from "../../components/AccountNav.astro";
 import { db } from "../../lib/data.ts";
 import { message } from "../../lib/format.ts";
 import { addresses, addAddress, removeAddress } from "@sy/db";
-import { addressInput, fieldErrors } from "@sy/shared";
+import { addressInput, fieldErrors, readForm } from "@sy/shared";
 const me = Astro.locals.customer;
 if (!me) return Astro.redirect("/account?next=/account/addresses", 303);
 let { ok } = message(Astro.url);

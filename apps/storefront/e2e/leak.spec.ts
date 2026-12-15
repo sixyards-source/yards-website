@@ -8,7 +8,7 @@ test("crawl: no private data, no server errors", async ({ request, baseURL }, in
   test.setTimeout(180_000);
   const origin = new URL(baseURL ?? "").origin;
   const seen = new Set<string>();
-  const queue = ["/", "/shop", "/sitemap.xml", "/api/health"];
+  const queue = ["/", "/shop", "/sitemap.xml"];
   const problems: string[] = [];
   while (queue.length && seen.size < 250) {
     const path = queue.shift()!;

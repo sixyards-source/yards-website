@@ -67,3 +67,8 @@ Admin > Content > "Home page text": heading, intro, buttons and the four "How it
 - `PHONE_HASH_KEY`: `deploy.sh` now creates it once per environment if missing (never printed or overwritten). Staging has its key; production gets one on its first deploy.
 - CSP adds `media-src 'self' blob:` (admin reads reel files locally to take a still frame).
 - **Security test on staging** (results in SECURITY.md): 74 black-box checks + OWASP ZAP baseline (0 fail) + manual code review. Fixed: unused HTTP methods now 405, personal pages `private, no-store`, orphaned return photos deleted, Access key rotation handled.
+
+## Code audit and xBOM (15-12-2026)
+- `docs/XBOM.md`: SBOM, CBOM, QBOM, SaaSBOM, OBOM, guard inventory.
+- Fixed: double payment confirmation (migration 0008), production `PHONE_HASH_KEY` set on the wrong Worker by `deploy.sh`, return window counted from last update instead of delivery, production deploy now runs typecheck + lint + tests.
+- Removed: duplicate CSRF/no-store guards, `/api/health`, dead exports, copied crypto helpers (now `packages/shared/src/crypto.ts`), `nodejs_compat`, committed generated types.

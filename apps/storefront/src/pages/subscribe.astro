@@ -1,9 +1,8 @@
 ---
-import { readForm } from "@sy/shared";
 import Shop from "../layouts/Shop.astro";
 import { db } from "../lib/data.ts";
 import { subscribe, rateLimit, CONSENT_VERSION } from "@sy/db";
-import { subscribeInput } from "@sy/shared";
+import { subscribeInput, readForm } from "@sy/shared";
 import { clientKey } from "../server/session.ts";
 
 if (Astro.request.method !== "POST") return Astro.redirect("/", 303);
