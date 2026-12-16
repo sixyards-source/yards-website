@@ -31,7 +31,7 @@ Sign in at `admin.sixyards.store` with your Access email. Owner-only screens (co
 
 ## Content and settings
 - Banner, Instagram picks, and policy pages (Privacy, Terms, Shipping and returns): each publish creates a new version.
-- Settings: hold time, shipping fee, self-collection, returns window, retention.
+- Settings: hold time, shipping fee, self-collection, returns window, retention, shop theme (A Heritage, B Gallery, C Warm; changes show within a few minutes).
 
 ## Never
 Share admin access outside Access; paste customer details into chats with tools; change prices on a reserved piece.

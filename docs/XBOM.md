@@ -42,8 +42,7 @@ Each Worker's bundle was measured from its source maps on 15-12-2026. The storef
 | hono | 4.13.19 | MIT | storefront | `/api/*` router (wishlist, sign-in) | — |
 | @simplewebauthn/server | 14.1.0 | MIT | storefront | Passkey registration and sign-in checks | @peculiar/x509, asn1js, @peculiar/asn1-*, tsyringe, reflect-metadata, tslib, @levischuck/tiny-cbor, pvtsutils (≈ 500 KB of source; used for attestation parsing) |
 | @simplewebauthn/browser | 14.0.0 | MIT | storefront browser script | Passkey prompts in the browser | — |
-| @fontsource-variable/cormorant-garamond, inter | 5.3.0 | OFL-1.1 | storefront static files | The two fonts customers download | — |
-| @fontsource-variable/fraunces, source-sans-3, eb-garamond, dm-sans | 5.3.x | OFL-1.1 | `/design` page only (404 in production) | Theme comparison for the owner | Remove after the owner picks a theme |
+| @fontsource-variable/* (6 faces: 2 per theme) | 5.3.x | OFL-1.1 | storefront static files | Fonts for the three themes; the owner can switch theme in admin, and a browser downloads only the active theme's two (Warm: EB Garamond + DM Sans) | — |
 
 Workspace packages: `@sy/shared` (zod, qrcode-generator) and `@sy/db` (no external deps).
 
@@ -285,7 +284,7 @@ Every entry point and its controls are listed in `docs/attack-surface.md`.
 | Cron | Three dynamic imports and two type casts replaced by plain imports; wrong comment about the purge time fixed |
 
 Kept on purpose:
-- The 4 extra fonts: needed for `/design` until the owner picks a theme.
+- All 6 fonts: the owner picked C (Warm) and wants to be able to switch theme in admin, so every theme's fonts stay; only the active two download.
 - The legacy Coming soon Worker: it is live until launch.
 - `parseEmv`: needed to decode the owner's PayNow QR during setup.
 - `scripts/load.mjs`: the load test.

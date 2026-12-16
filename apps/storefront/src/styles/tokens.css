@@ -1,5 +1,6 @@
 /* Design tokens. Components use only these variables, never raw values.
-   Direction A ("Heritage") is the default until the owner locks a direction on /design. */
+   The active theme is set in admin > Settings and applied as data-theme on <html> (default: warm, owner's pick 16-12-2026).
+   :root keeps Heritage values as the fallback for pages without a theme. */
 :root,
 [data-theme="heritage"] {
   --c-bg: #faf6f0;

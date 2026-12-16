@@ -30,3 +30,6 @@ Owner chose option A. All GitHub Actions are pinned to full commit IDs (checkout
 
 ## 024 — Instagram backfill from the owner's data export (15-12-2026)
 Older posts and reels are imported from Instagram's own "Export your information" (JSON) in the admin's browser, not through the Graph API (needs a Meta app, Business account and tokens for a one-time job) and not by scraping (against Instagram's terms). Each post becomes a draft marked "needs review"; a database trigger blocks publishing until the owner saves the details. Reels give one still picture; videos are not stored (photos only, keeps R2 small). Comments, messages and followers are never requested (other people's data). Free: no new service or dependency.
+
+## 025 — Theme C (Warm), switchable in admin (16-12-2026)
+Owner picked C · Warm (sand background, deep maroon, EB Garamond + DM Sans). The theme is a setting (`theme`, admin > Settings) so the owner can change it later; the shop sets `data-theme` on `<html>`. All six theme fonts stay self-hosted, and a browser downloads only the active theme's two. Instagram account confirmed: six.yard.stories (already the default).

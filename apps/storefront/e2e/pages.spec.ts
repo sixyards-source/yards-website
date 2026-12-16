@@ -45,6 +45,16 @@ test("wishlist and bag persist on device", async ({ page }) => {
   await expect(page.locator("[data-wishlist] .card")).toHaveCount(1);
 });
 
+test("shop uses the theme from settings (default C · Warm) and loads only that theme's fonts", async ({ page }) => {
+  const fonts: string[] = [];
+  page.on("request", (r) => { if (r.url().endsWith(".woff2")) fonts.push(r.url()); });
+  await page.goto("/shop");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "warm");
+  await page.evaluate(() => document.fonts.ready);
+  expect(fonts.some((u) => /eb-garamond|dm-sans/.test(u))).toBe(true);
+  expect(fonts.some((u) => /cormorant|inter-latin|fraunces|source-sans/.test(u))).toBe(false);
+});
+
 test("methods other than GET, HEAD and POST are refused", async ({ request, baseURL }) => {
   for (const method of ["PUT", "DELETE", "PATCH"]) {
     const r = await request.fetch("/", { method, headers: { origin: baseURL ?? "" } });

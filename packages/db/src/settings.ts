@@ -11,6 +11,8 @@ export const SETTING_DEFAULTS = {
   paynow_merchant_name: "SIX YARDS",
   whatsapp: "+6565564354",
   instagram: "six.yard.stories",
+  /** Storefront look; one of THEMES. Owner picked C (Warm) on 16-12-2026. */
+  theme: "warm",
   address: "",
   hours: "",
   /** Owner-supplied wording. Empty = not set yet; the launch checklist (admin > Launch) lists what is still empty. */
@@ -21,6 +23,11 @@ export const SETTING_DEFAULTS = {
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
+
+/** Storefront themes (colours and fonts in apps/storefront/src/styles/tokens.css). */
+export const THEMES = { heritage: "A · Heritage", gallery: "B · Gallery", warm: "C · Warm" } as const;
+export type Theme = keyof typeof THEMES;
+export const isTheme = (v: string): v is Theme => Object.hasOwn(THEMES, v);
 export type Settings = { -readonly [K in SettingKey]: (typeof SETTING_DEFAULTS)[K] extends boolean ? boolean : (typeof SETTING_DEFAULTS)[K] extends number ? number : string };
 
 const isKey = (k: string): k is SettingKey => Object.hasOwn(SETTING_DEFAULTS, k);

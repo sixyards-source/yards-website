@@ -2,14 +2,18 @@
 import Base from "./Base.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
+import { settings } from "../lib/data.ts";
+import { isTheme } from "@sy/db";
 import "../styles/fonts.css";
 import "../styles/tokens.css";
 import "../styles/base.css";
 interface Props { title: string; description: string; noindex?: boolean; ogImage?: string; }
 const { title, description, noindex = false, ogImage } = Astro.props;
+const cfg = await settings();
+const theme = isTheme(cfg.theme) ? cfg.theme : "warm";
 const fullTitle = title.includes("Six Yards") ? title : `${title} · Six Yards by Shraddha`;
 ---
-<Base title={fullTitle} description={description} noindex={noindex} {...(ogImage ? { ogImage } : {})}>
+<Base theme={theme} title={fullTitle} description={description} noindex={noindex} {...(ogImage ? { ogImage } : {})}>
   <slot name="head" slot="head" />
   <Header />
   <main id="main" tabindex="-1">

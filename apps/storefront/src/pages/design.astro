@@ -1,7 +1,6 @@
 ---
 import Shop from "../layouts/Shop.astro";
 import Photo from "../components/Photo.astro";
-import "../styles/fonts-design.css";
 import { env } from "cloudflare:workers";
 if (env.ENVIRONMENT === "production") return new Response(null, { status: 404 });
 const themes = [
@@ -12,8 +11,8 @@ const themes = [
 ---
 <Shop title="Design directions" description="Theme directions for review." noindex>
   <div class="container section">
-    <h1>Pick a direction</h1>
-    <p class="muted">Three directions from the logo's maroon and gold. The owner picks one, gives two rounds of changes, then it is locked.</p>
+    <h1>Theme directions</h1>
+    <p class="muted">Three directions from the logo's maroon and gold. The shop uses the one chosen in admin &gt; Settings (default: C · Warm).</p>
     <div class="theme-board">
       {themes.map((t) => (
         <section class="theme-sample" data-theme={t.id} aria-labelledby={`t-${t.id}`}>

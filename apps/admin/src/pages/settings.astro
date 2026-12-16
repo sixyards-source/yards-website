@@ -1,7 +1,7 @@
 ---
 import Admin from "../layouts/Admin.astro";
 import { env } from "cloudflare:workers";
-import { getSettings, setSetting, SETTING_DEFAULTS, type SettingKey } from "@sy/db";
+import { getSettings, setSetting, isTheme, SETTING_DEFAULTS, THEMES, type SettingKey } from "@sy/db";
 import { guard, form } from "../lib/guard.ts";
 const g = guard(Astro, "settings.write"); if (g) return g;
 const LABELS: Record<SettingKey, [string, string]> = {
@@ -14,6 +14,7 @@ const LABELS: Record<SettingKey, [string, string]> = {
   paynow_merchant_name: ["PayNow name", "Shown in the QR, up to 25 characters."],
   whatsapp: ["WhatsApp number", "+65…"],
   instagram: ["Instagram handle", "Without @."],
+  theme: ["Shop theme", "Colours and fonts of the shop. Changes show within a few minutes."],
   address: ["Showroom address", "Shown on the Contact page when filled. Leave empty to hide. Up to 200 characters."],
   hours: ["Viewing hours", "e.g. By appointment, Sat 10am–5pm. Leave empty to hide."],
   business_details: ["Business details for invoices (D1)", "Name, UEN and GST line printed on invoices. Up to 200 characters."],
@@ -36,7 +37,7 @@ if (Astro.request.method === "POST") {
         await setSetting(env.DB, key, n);
       } else {
         const v = (f[key] ?? "").trim();
-        const ok = key === "address" || key === "hours" || key === "business_details" || key === "delivery_promise" || key === "dpo_contact" ? v.length <= 200 && !/[<>]/.test(v) : key === "story_text" ? v.length <= 600 && !/[<>]/.test(v) : key === "whatsapp" ? /^\+65[3689]\d{7}$/.test(v) : key === "instagram" ? /^[a-z0-9._]{1,30}$/.test(v) : /^[A-Z0-9 .&'-]{1,25}$/i.test(v);
+        const ok = key === "address" || key === "hours" || key === "business_details" || key === "delivery_promise" || key === "dpo_contact" ? v.length <= 200 && !/[<>]/.test(v) : key === "story_text" ? v.length <= 600 && !/[<>]/.test(v) : key === "whatsapp" ? /^\+65[3689]\d{7}$/.test(v) : key === "instagram" ? /^[a-z0-9._]{1,30}$/.test(v) : key === "theme" ? isTheme(v) : /^[A-Z0-9 .&'-]{1,25}$/i.test(v);
         if (!ok) throw new Error(`Check ${LABELS[key][0]}.`);
         await setSetting(env.DB, key, v);
       }
@@ -51,7 +52,9 @@ const s = await getSettings(env.DB);
     {(Object.keys(SETTING_DEFAULTS) as SettingKey[]).map((k) => (
       typeof SETTING_DEFAULTS[k] === "boolean"
         ? <label class="check"><input type="checkbox" name={k} value="1" checked={s[k] === true} /> {LABELS[k][0]} <span class="hint">{LABELS[k][1]}</span></label>
-        : <><label for={k}>{LABELS[k][0]} <span class="hint">{LABELS[k][1]}</span></label><input id={k} name={k} value={String(s[k])} /></>
+        : k === "theme"
+          ? <><label for={k}>{LABELS[k][0]} <span class="hint">{LABELS[k][1]}</span></label><select id={k} name={k}>{Object.entries(THEMES).map(([id, name]) => <option value={id} selected={s.theme === id}>{name}</option>)}</select></>
+          : <><label for={k}>{LABELS[k][0]} <span class="hint">{LABELS[k][1]}</span></label><input id={k} name={k} value={String(s[k])} /></>
     ))}
     <div class="actions"><button class="btn" type="submit">Save</button></div>
   </form>
