@@ -232,7 +232,9 @@ test("status changes and hold releases report success (D1 counts trigger rows to
   await expect(page.getByText("Status updated.")).toBeVisible();
   await expect(page.locator(".badge.available").first()).toBeVisible();
 
-  await page.goto("/inventory/DEMO0000000000000000000002"); // available, in Singapore
+  // A piece no other test uses: the last available one in the list (DEMO 002 is bought by the manual-order test).
+  await page.goto("/inventory?status=available");
+  await page.locator(".inv-title a").last().click();
   await page.getByLabel("Hours").selectOption("2");
   await page.getByRole("button", { name: "Hold", exact: true }).click();
   await expect(page.getByText("Piece held.")).toBeVisible();
