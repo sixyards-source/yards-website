@@ -146,7 +146,10 @@ test("Instagram import: drafts from an export folder, photos and reel frame, ski
   await page.locator("#ig-folder").setInputFiles(folder);
   await expect(page.getByText("3 posts found: 3 new, 0 already imported.")).toBeVisible();
   await expect(page.getByText("Silk blend banarasi with nath motifs", { exact: true })).toBeVisible(); // caption encoding repaired
-  await page.getByRole("button", { name: "Select all new posts" }).click();
+  await expect(page.locator(".ig-row video")).toHaveCount(1); // reel shows a preview
+  await page.getByRole("button", { name: "Photo posts only" }).click();
+  await expect(page.locator(".ig-row input:checked")).toHaveCount(2);
+  await page.getByRole("button", { name: "Select all new (not sold)" }).click();
   await page.getByRole("button", { name: "Import selected" }).click();
   await expect(page.getByText(/^Done: 3 imported/)).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText("Imported with 2 photos.")).toBeVisible();

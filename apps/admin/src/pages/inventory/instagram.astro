@@ -58,7 +58,8 @@ const mb = (b: number) => `${(b / 1024 / 1024).toFixed(0)} MB`;
     <input id="ig-folder" type="file" multiple />
     <p data-ig-status role="status" class="small"></p>
     <div class="actions" hidden data-ig-actions>
-      <button class="btn outline" type="button" data-ig-all>Select all new posts</button>
+      <button class="btn outline" type="button" data-ig-all>Select all new (not sold)</button>
+      <button class="btn outline" type="button" data-ig-photos>Photo posts only</button>
       <button class="btn outline" type="button" data-ig-none>Clear selection</button>
       <button class="btn" type="button" data-ig-go>Import selected</button>
     </div>

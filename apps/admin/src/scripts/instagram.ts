@@ -7,7 +7,7 @@ const root = document.querySelector<HTMLElement>("#ig-import");
 if (root) init(root);
 
 interface Data { imported: string[]; attrs: Record<"type" | "fabric" | "weave" | "colour" | "occasion", string[]>; freeBytes: number }
-interface Row { post: IgPost; hints: IgHints; files: (File | null)[]; box: HTMLInputElement; status: HTMLElement }
+interface Row { post: IgPost; hints: IgHints; files: (File | null)[]; box: HTMLInputElement; status: HTMLElement; sold: boolean }
 
 function init(el: HTMLElement) {
   const need = <T extends Element>(sel: string): T => {
@@ -79,11 +79,25 @@ function init(el: HTMLElement) {
       img.height = 80;
       img.loading = "lazy";
       label.append(box, img);
+    } else if (post.reel && files[0]) {
+      // Reels: a muted, still preview (first frame) so repeated reels with the same caption can be told apart.
+      const vid = document.createElement("video");
+      const u = URL.createObjectURL(files[0]);
+      urls.push(u);
+      vid.src = u;
+      vid.muted = true;
+      vid.preload = "metadata";
+      vid.playsInline = true;
+      vid.setAttribute("aria-hidden", "true");
+      vid.addEventListener("mouseenter", () => { void vid.play().catch(() => undefined); });
+      vid.addEventListener("mouseleave", () => vid.pause());
+      label.append(box, vid);
     } else label.append(box);
     const text = document.createElement("span");
     const day = post.takenAt ? post.takenAt.slice(0, 10).split("-").reverse().join("-") : "no date";
     const missing = files.filter((f) => !f).length;
-    const bits = [day, post.reel ? "Reel" : `${files.length} photo${files.length === 1 ? "" : "s"}`,
+    const sold = /\bsold\b/i.test(post.caption);
+    const bits = [sold ? "SOLD" : "", day, post.reel ? "Reel" : `${files.length} photo${files.length === 1 ? "" : "s"}`,
       hints.priceCents ? `S$${(hints.priceCents / 100).toFixed(2)}` : "no price", hints.type ?? "", hints.fabric ?? "",
       missing ? `${missing} file${missing === 1 ? "" : "s"} missing` : "", done ? "already imported" : ""].filter(Boolean);
     const strong = document.createElement("strong");
@@ -98,10 +112,12 @@ function init(el: HTMLElement) {
     st.setAttribute("role", "status");
     li.append(label, st);
     list.append(li);
-    return { post, hints, files, box, status: st };
+    return { post, hints, files, box, status: st, sold };
   }
 
-  need("[data-ig-all]").addEventListener("click", () => { for (const r of rows) if (!r.box.disabled) r.box.checked = true; });
+  // "Select all" leaves out posts whose caption says SOLD; tick those by hand if you want a sold archive.
+  need("[data-ig-all]").addEventListener("click", () => { for (const r of rows) if (!r.box.disabled && !r.sold) r.box.checked = true; });
+  need("[data-ig-photos]").addEventListener("click", () => { for (const r of rows) if (!r.box.disabled && !r.sold && !r.post.reel) r.box.checked = true; });
   need("[data-ig-none]").addEventListener("click", () => { for (const r of rows) r.box.checked = false; });
 
   go.addEventListener("click", async () => {

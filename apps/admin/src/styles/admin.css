@@ -70,5 +70,5 @@ input[type="checkbox"], input[type="radio"] { width: 24px; min-height: 24px; }
 .ig-list { margin-top: 1rem; list-style: none; padding: 0; }
 .ig-row { padding: .5rem 0; border-top: 1px solid var(--line); }
 .ig-row label { display: flex; gap: .75rem; align-items: center; }
-.ig-row img { width: 64px; height: 80px; object-fit: cover; border-radius: 4px; flex: none; }
+.ig-row img, .ig-row video { width: 64px; height: 80px; object-fit: cover; border-radius: 4px; flex: none; }
 .ig-row span { min-width: 0; overflow-wrap: anywhere; }
