@@ -72,3 +72,4 @@ Admin > Content > "Home page text": heading, intro, buttons and the four "How it
 - `docs/XBOM.md`: SBOM, CBOM, QBOM, SaaSBOM, OBOM, guard inventory.
 - Fixed: double payment confirmation (migration 0008), production `PHONE_HASH_KEY` set on the wrong Worker by `deploy.sh`, return window counted from last update instead of delivery, production deploy now runs typecheck + lint + tests.
 - Removed: duplicate CSRF/no-store guards, `/api/health`, dead exports, copied crypto helpers (now `packages/shared/src/crypto.ts`), `nodejs_compat`, committed generated types.
+- 17-12-2026: production deployed (Coming soon). Owner staff row added to staging and production D1; PAYNOW_PROXY set on staging and production (test mode until the S$1 test). Owner added the Cloudflare rate-limit rule.

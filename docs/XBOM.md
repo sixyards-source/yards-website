@@ -164,8 +164,8 @@ Pages make no third-party requests (no analytics, fonts, scripts or embeds). An 
 ### 5.1 Workers
 | Worker | Hostname | Entry | Bindings | Vars | Secrets |
 |---|---|---|---|---|---|
-| sy-storefront-staging | staging.sixyards.store | `apps/storefront/src/worker.ts` | DB (sy-staging), PHOTOS, PRIVATE_FILES, ASSETS, ALERTS (only when ALERT_TO is set) | LAUNCHED=true, ENVIRONMENT=staging, PAYNOW_ENABLED=false, ALERT_FROM, ADMIN_URL | PHONE_HASH_KEY (set); GOOGLE_CLIENT_ID/SECRET, PAYNOW_PROXY (not yet) |
-| sy-storefront-prod | (added at launch) | same | DB (sy-prod), … | LAUNCHED=false until launch, ENVIRONMENT=production | PHONE_HASH_KEY (created on first deploy) |
+| sy-storefront-staging | staging.sixyards.store | `apps/storefront/src/worker.ts` | DB (sy-staging), PHOTOS, PRIVATE_FILES, ASSETS, ALERTS (only when ALERT_TO is set) | LAUNCHED=true, ENVIRONMENT=staging, PAYNOW_ENABLED=false, ALERT_FROM, ADMIN_URL | PHONE_HASH_KEY, PAYNOW_PROXY (set 16-12-2026); GOOGLE_CLIENT_ID/SECRET (not yet) |
+| sy-storefront-prod | (route added at launch; deployed 17-12-2026, Coming soon) | same | DB (sy-prod), … | LAUNCHED=false until launch, ENVIRONMENT=production | PHONE_HASH_KEY (created by first deploy 17-12-2026), PAYNOW_PROXY (set 17-12-2026; PAYNOW_ENABLED stays false until the S$1 test) |
 | sy-admin-staging | admin-staging.sixyards.store | `apps/admin/src/worker.ts` | DB, PHOTOS, PRIVATE_FILES, ASSETS | ENVIRONMENT, ACCESS_TEAM_DOMAIN, ACCESS_AUD (empty, so everyone gets 401 until Access is set) | none |
 | sy-admin-prod | admin.sixyards.store | same | sy-prod | same | none |
 | yards-website (legacy) | sixyards.store | `worker/index.js` + `public/` | ASSETS | — | — |
