@@ -1,4 +1,5 @@
 ---
+import { label } from "../../lib/labels.ts";
 import Admin from "../../layouts/Admin.astro";
 import { env } from "cloudflare:workers";
 import { adminOrder, confirmPayment, rejectPayment, extendHold, setFulfilment, editAddress, refund, reverseOrder, decideReturn, receiveReturn } from "@sy/db";
@@ -55,7 +56,7 @@ const phone = String(o.contactPhone ?? "");
 const wa = pii ? `https://wa.me/65${phone}?${new URLSearchParams({ text: `Hi, this is Six Yards about your order #${o.number}.` })}` : null;
 ---
 <Admin title={`Order #${o.number}`} error={error}>
-  <p class="actions"><span class:list={["badge", o.status]}>{o.status}</span><span class="muted small">{o.source} · placed {dmy(String(o.createdAt))}</span>
+  <p class="actions"><span class:list={["badge", o.status]}>{label(o.status)}</span><span class="muted small">{o.source} · placed {dmy(String(o.createdAt))}</span>
     <a class="btn outline" href={`/orders/${id}/slip`}>Packing slip</a>{o.invoices.length > 0 && <a class="btn outline" href={`/orders/${id}/invoice`}>Invoice</a>}</p>
 
   {o.status === "pending_payment" && allowed(Astro, "payments.confirm") && (

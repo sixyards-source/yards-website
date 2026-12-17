@@ -1,4 +1,5 @@
 ---
+import { label } from "../lib/labels.ts";
 import Admin from "../layouts/Admin.astro";
 import { env } from "cloudflare:workers";
 import { listEnquiries, setEnquiryStatus } from "@sy/db";
@@ -17,7 +18,7 @@ const pii = allowed(Astro, "customers.pii.read");
   <p class="actions">{["new", "replied", "closed"].map((s) => <a class:list={["btn", { outline: s !== status }]} href={`/enquiries?status=${s}`}>{s}</a>)}</p>
   {rows.map((e) => (
     <div class="card">
-      <p><span class:list={["badge", e.status]}>{e.status}</span> <strong>{e.kind}</strong>{e.sku && <> · {e.sku}</>} · <span class="small">{dmy(e.createdAt)}</span></p>
+      <p><span class:list={["badge", e.status]}>{label(e.status)}</span> <strong>{e.kind}</strong>{e.sku && <> · {e.sku}</>} · <span class="small">{dmy(e.createdAt)}</span></p>
       <p>{pii ? e.name : mask(e.name)} · {pii ? <a href={`https://wa.me/65${e.phone}`}>{e.phone} (WhatsApp)</a> : mask(e.phone)}</p>
       {e.preferredAt && <p>Preferred time: {e.preferredAt.replace("T", " ")}</p>}
       <p>{e.message}</p>

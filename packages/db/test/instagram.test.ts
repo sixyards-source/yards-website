@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { seededDb, OWNER } from "./helpers.ts";
-import { createIgDraft, importedPostKeys, getAdmin, setSareeStatus, updateSaree, listAdmin, TO_CONFIRM } from "../src/index.ts";
+import { createIgDraft, importedPostKeys, getAdmin, setSareeStatus, updateSaree, listAdmin, approveDraft, rereadCaption, addAttribute, TO_CONFIRM } from "../src/index.ts";
 import { sareeInput } from "@sy/shared";
 
 const base = { postKey: "1673000000:media/posts/a.jpg", takenAt: "2023-01-06T10:13:20.000Z", caption: "Silk saree — $98", title: "Silk saree",
@@ -37,5 +37,24 @@ describe("instagram drafts", () => {
     expect((await getAdmin(db, one.id!))!).toMatchObject({ sku: "SY-IGTEST1", title: "Instagram post 06-01-2023" });
     const two = await createIgDraft(db, OWNER, { ...base, postKey: "k4", sku: "SY-IGTEST1" });
     expect((await getAdmin(db, two.id!))!.sku).toMatch(/^SY-IG-/);
+  });
+
+  it("bulk approve: refuses placeholders, saves quick edits, publishes", async () => {
+    const db = seededDb();
+    const { id } = await createIgDraft(db, OWNER, { ...base, postKey: "k-bulk", priceCents: null });
+    expect(await approveDraft(db, OWNER, id!, {}, "available")).toMatch(/To confirm/);
+    expect(await approveDraft(db, OWNER, id!, { type: "Banarasi", bodyColour: "Red" }, "available")).toMatch(/placeholder/);
+    expect(await approveDraft(db, OWNER, id!, { type: "Banarasi", bodyColour: "Red", priceCents: 12500 }, "available")).toBeNull();
+    expect(await getAdmin(db, id!)).toMatchObject({ status: "available", needsReview: 0, priceCents: 12500, type: "Banarasi" });
+  });
+
+  it("re-read captions fills only fields still to confirm, with the current lists", async () => {
+    const db = seededDb();
+    const { id } = await createIgDraft(db, OWNER, { ...base, postKey: "k-reread", caption: "Paithani silk saree in purple — S$140", fabric: "Silk" });
+    expect(await rereadCaption(db, OWNER, id!)).toBe(false); // nothing in the lists matches yet
+    await addAttribute(db, OWNER, "type", "Paithani");
+    await addAttribute(db, OWNER, "body_colour", "Purple");
+    expect(await rereadCaption(db, OWNER, id!)).toBe(true);
+    expect(await getAdmin(db, id!)).toMatchObject({ type: "Paithani", bodyColour: "Purple", fabric: "Silk", priceCents: 9800, needsReview: 1 });
   });
 });

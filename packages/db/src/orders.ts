@@ -4,7 +4,7 @@
  * Every multi-step change is one D1 batch (atomic).
  */
 import { assertTransition, hmacSha256Hex, ORDER_TRANSITIONS, paymentReference, randomId, type OrderStatus } from "@sy/shared";
-import { addMinutes, isDbError, nowIso, type Db, type Stmt } from "./db.ts";
+import { addMinutes, isDbError, nowIso, wrote, type Db, type Stmt } from "./db.ts";
 import { audit } from "./audit.ts";
 import { getSettings } from "./settings.ts";
 
@@ -162,10 +162,10 @@ export async function customerOrders(db: Db, customerId: string) {
 }
 
 export async function markCustomerPaid(db: Db, id: string): Promise<boolean> {
-  const r = await db.prepare(`UPDATE orders SET customer_says_paid_at = coalesce(customer_says_paid_at, ?2), updated_at = ?2
-    WHERE id = ?1 AND status = 'pending_payment' AND customer_says_paid_at IS NULL`).bind(id, nowIso()).run();
-  if (r.meta.changes === 1) await enqueue(db, "order.customer_paid", { order: id });
-  return r.meta.changes === 1;
+  const ok = await wrote(db.prepare(`UPDATE orders SET customer_says_paid_at = coalesce(customer_says_paid_at, ?2), updated_at = ?2
+    WHERE id = ?1 AND status = 'pending_payment' AND customer_says_paid_at IS NULL RETURNING 1`).bind(id, nowIso()));
+  if (ok) await enqueue(db, "order.customer_paid", { order: id });
+  return ok;
 }
 
 // ───────── Staff actions ─────────
@@ -243,9 +243,8 @@ export async function setFulfilment(db: Db, actor: string, id: string, to: "pack
 }
 
 export async function editAddress(db: Db, actor: string, id: string, a: { line1: string; line2: string; postalCode: string }): Promise<void> {
-  const r = await db.prepare(`UPDATE orders SET ship_line1 = ?2, ship_line2 = ?3, ship_postal = ?4, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-    WHERE id = ?1 AND status IN ('pending_payment','paid') AND delivery = 'ship'`).bind(id, a.line1, a.line2, a.postalCode).run();
-  if (r.meta.changes !== 1) throw new OrderError("bad_state");
+  if (!(await wrote(db.prepare(`UPDATE orders SET ship_line1 = ?2, ship_line2 = ?3, ship_postal = ?4, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE id = ?1 AND status IN ('pending_payment','paid') AND delivery = 'ship' RETURNING 1`).bind(id, a.line1, a.line2, a.postalCode)))) throw new OrderError("bad_state");
   await audit(db, { actor, action: "order.address", target: id });
 }
 
@@ -333,8 +332,9 @@ export async function holdForDm(db: Db, actor: string, sareeId: string, hours: n
 }
 
 export async function releaseHold(db: Db, actor: string, reservationId: string): Promise<void> {
-  const r = await db.prepare("UPDATE reservations SET status = 'released' WHERE id = ? AND status = 'active' AND order_id IS NULL").bind(reservationId).run();
-  if (r.meta.changes !== 1) throw new OrderError("bad_state");
+  if (!(await wrote(db.prepare("UPDATE reservations SET status = 'released' WHERE id = ? AND status = 'active' AND order_id IS NULL RETURNING 1").bind(reservationId)))) {
+    throw new OrderError("bad_state");
+  }
   await audit(db, { actor, action: "hold.release", target: reservationId });
 }
 

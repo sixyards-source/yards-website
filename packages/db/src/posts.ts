@@ -1,6 +1,6 @@
 /** Stories (blog). Public reads see published posts only; staff manage drafts in admin. */
 import { randomId } from "@sy/shared";
-import type { Db } from "./db.ts";
+import { wrote, type Db } from "./db.ts";
 import { audit } from "./audit.ts";
 
 export interface Post { id: string; slug: string; title: string; summary: string; body: string; status: "draft" | "published"; publishedAt: string | null; updatedAt: string }
@@ -26,9 +26,9 @@ export async function savePost(db: Db, actor: string, id: string | null, p: Post
   const now = new Date().toISOString();
   if (id) {
     const r = await db.prepare(`UPDATE posts SET title = ?2, summary = ?3, body = ?4, status = ?5,
-      published_at = CASE WHEN ?5 = 'published' THEN coalesce(published_at, ?6) ELSE published_at END, updated_at = ?6 WHERE id = ?1`)
-      .bind(id, p.title, p.summary, p.body, p.status, now).run();
-    if (r.meta.changes !== 1) throw new Error("not_found");
+      published_at = CASE WHEN ?5 = 'published' THEN coalesce(published_at, ?6) ELSE published_at END, updated_at = ?6 WHERE id = ?1 RETURNING 1`)
+      .bind(id, p.title, p.summary, p.body, p.status, now);
+    if (!(await wrote(r))) throw new Error("not_found");
   } else {
     id = randomId();
     const base = postSlug(p.title);

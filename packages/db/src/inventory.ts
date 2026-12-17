@@ -1,7 +1,7 @@
 /** Admin inventory. Cost data is read/written only through the *Private functions, which routes gate on inventory.cost.*. */
-import { assertTransition, SAREE_TRANSITIONS, floorPrice, lowestSafeDiscount, randomId, cents,
+import { assertTransition, SAREE_TRANSITIONS, floorPrice, lowestSafeDiscount, randomId, cents, captionHints, sareeInput,
   type SareeInput, type SareePrivateInput, type SareeStatus, type Cents } from "@sy/shared";
-import type { Db } from "./db.ts";
+import { wrote, type Db } from "./db.ts";
 import { audit } from "./audit.ts";
 
 export interface AdminSaree {
@@ -9,14 +9,15 @@ export interface AdminSaree {
   weave: string; origin: string; bodyColour: string; borderColour: string; design: string; occasion: string;
   zari: string; blouse: string; lengthCm: number; weightG: number | null; priceCents: number;
   status: SareeStatus; location: "SG" | "IN"; publishedAt: string | null; updatedAt: string; version: number;
-  photoCount: number; source: "manual" | "instagram"; needsReview: number; importNote: string;
+  photoCount: number; source: "manual" | "instagram"; needsReview: number; importNote: string; cover: string | null;
 }
 
 const ADMIN_COLUMNS = `s.id, s.sku, s.slug, s.title, s.story, s.type, s.fabric, s.weave, s.origin, s.body_colour AS bodyColour,
   s.border_colour AS borderColour, s.design, s.occasion, s.zari, s.blouse, s.length_cm AS lengthCm, s.weight_g AS weightG,
   s.price_cents AS priceCents, s.status, s.location, s.published_at AS publishedAt, s.updated_at AS updatedAt, s.version,
   s.source, s.needs_review AS needsReview, s.import_note AS importNote,
-  (SELECT count(*) FROM photos p WHERE p.saree_id = s.id) AS photoCount`;
+  (SELECT count(*) FROM photos p WHERE p.saree_id = s.id) AS photoCount,
+  (SELECT p.key FROM photos p WHERE p.saree_id = s.id ORDER BY p.sort, p.created_at LIMIT 1) AS cover`;
 const SQL_LIST = `SELECT ${ADMIN_COLUMNS} FROM sarees s
   WHERE (?1 = '' OR s.status = ?1)
     AND (?2 = '' OR instr(lower(s.sku || ' ' || s.title), lower(?2)) > 0)
@@ -30,10 +31,10 @@ const SQL_INSERT = `INSERT INTO sarees (id, sku, slug, title, story, type, fabri
 const SQL_UPDATE = `UPDATE sarees SET sku = ?2, slug = ?3, title = ?4, story = ?5, type = ?6, fabric = ?7, weave = ?8, origin = ?9,
   body_colour = ?10, border_colour = ?11, design = ?12, occasion = ?13, zari = ?14, blouse = ?15, length_cm = ?16,
   weight_g = ?17, price_cents = ?18, location = ?19, needs_review = 0, version = version + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-  WHERE id = ?1 AND version = ?20`;
+  WHERE id = ?1 AND version = ?20 RETURNING 1`;
 const SQL_STATUS = `UPDATE sarees SET status = ?2, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'),
   published_at = CASE WHEN ?2 IN ('available','coming_soon') THEN coalesce(published_at, strftime('%Y-%m-%dT%H:%M:%fZ','now')) ELSE published_at END,
-  version = version + 1 WHERE id = ?1 AND status = ?3`;
+  version = version + 1 WHERE id = ?1 AND status = ?3 RETURNING 1`;
 
 const slugify = (title: string, sku: string): string =>
   `${title}-${sku}`.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
@@ -61,8 +62,7 @@ export async function createSaree(db: Db, actor: string, input: SareeInput): Pro
 
 /** Optimistic concurrency: fails with "stale" if someone else saved first. */
 export async function updateSaree(db: Db, actor: string, id: string, version: number, input: SareeInput): Promise<void> {
-  const r = await db.prepare(SQL_UPDATE).bind(...values(id, input), version).run();
-  if (r.meta.changes !== 1) throw new Error("stale");
+  if (!(await wrote(db.prepare(SQL_UPDATE).bind(...values(id, input), version)))) throw new Error("stale");
   await audit(db, { actor, action: "saree.update", target: id, details: { sku: input.sku, priceCents: input.priceCents } });
 }
 
@@ -71,8 +71,7 @@ export async function setSareeStatus(db: Db, actor: string, id: string, to: Sare
   if (!cur) throw new Error("not_found");
   if (to === "reserved" || cur.status === "reserved") throw new Error("use_reservations"); // holds go through reservations
   assertTransition("saree", SAREE_TRANSITIONS, cur.status, to);
-  const r = await db.prepare(SQL_STATUS).bind(id, to, cur.status).run();
-  if (r.meta.changes !== 1) throw new Error("stale");
+  if (!(await wrote(db.prepare(SQL_STATUS).bind(id, to, cur.status)))) throw new Error("stale");
   await audit(db, { actor, action: "saree.status", target: id, details: { from: cur.status, to, reason } });
 }
 
@@ -201,4 +200,71 @@ export async function createIgDraft(db: Db, actor: string, p: IgDraftInput): Pro
     }
   }
   throw new Error("sku_retry");
+}
+
+// ───────── Review queue and bulk actions ─────────
+/** Counts for the inventory filter chips. */
+export async function inventoryCounts(db: Db): Promise<Record<string, number>> {
+  const rows = (await db.prepare("SELECT status AS k, count(*) AS n FROM sarees GROUP BY status UNION ALL SELECT 'review', count(*) FROM sarees WHERE needs_review = 1 UNION ALL SELECT 'all', count(*) FROM sarees")
+    .all<{ k: string; n: number }>()).results;
+  return Object.fromEntries(rows.map((r) => [r.k, r.n]));
+}
+
+/** The saved row as editable input, so a partial edit can be merged and re-validated with the normal rules. */
+const asInput = (s: AdminSaree): Record<string, unknown> => ({
+  sku: s.sku, slug: s.slug, title: s.title, story: s.story, type: s.type, fabric: s.fabric, weave: s.weave, origin: s.origin,
+  bodyColour: s.bodyColour, borderColour: s.borderColour, design: s.design, occasion: s.occasion, zari: s.zari, blouse: s.blouse,
+  lengthCm: s.lengthCm, weightG: s.weightG, priceCents: s.priceCents, location: s.location,
+});
+
+export type QuickEdit = Partial<Pick<SareeInput, "title" | "priceCents" | "type" | "fabric" | "bodyColour" | "occasion">>;
+
+/** Why a draft is not ready to approve, or null. Placeholders left by the Instagram import must be replaced first. */
+export function notReady(s: Pick<SareeInput, "type" | "fabric" | "bodyColour" | "priceCents">): string | null {
+  const open = (["type", "fabric", "bodyColour"] as const).filter((k) => s[k] === TO_CONFIRM);
+  if (open.length) return `still "${TO_CONFIRM}": ${open.map((k) => (k === "bodyColour" ? "colour" : k)).join(", ")}`;
+  if (s.priceCents <= 100) return "price is the S$1.00 placeholder";
+  return null;
+}
+
+/**
+ * Saves quick edits and marks the piece reviewed (the same as opening it and pressing Save), then optionally publishes it.
+ * Returns null on success, or a short reason the piece was skipped.
+ */
+export async function approveDraft(db: Db, actor: string, id: string, edits: QuickEdit, publishAs: "" | "available" | "coming_soon"): Promise<string | null> {
+  const cur = await getAdmin(db, id);
+  if (!cur) return "not found";
+  const parsed = sareeInput.safeParse({ ...asInput(cur), ...edits });
+  if (!parsed.success) return "check the price and details";
+  const reason = notReady(parsed.data);
+  if (reason) return reason;
+  await updateSaree(db, actor, id, cur.version, parsed.data);
+  if (publishAs && cur.status !== publishAs) {
+    if (!SAREE_TRANSITIONS[cur.status].includes(publishAs)) return `saved, but a ${cur.status} piece cannot become ${publishAs}`;
+    await setSareeStatus(db, actor, id, publishAs);
+  }
+  return null;
+}
+
+/** Re-reads the saved Instagram caption with the current attribute lists and fills only fields still empty or "To confirm". */
+export async function rereadCaption(db: Db, actor: string, id: string): Promise<boolean> {
+  const cur = await getAdmin(db, id);
+  if (!cur || !cur.importNote || cur.needsReview !== 1) return false;
+  const attrs = await listAttributes(db);
+  const of = (kind: string) => attrs.filter((a) => a.kind === kind).map((a) => a.value);
+  const h = captionHints(cur.importNote, { type: of("type"), fabric: of("fabric"), weave: of("weave"), colour: of("body_colour"), occasion: of("occasion") });
+  const fill = (now: string, hint: string | null) => (hint && (now === TO_CONFIRM || now === "") ? hint : now);
+  const next = {
+    type: fill(cur.type, h.type), fabric: fill(cur.fabric, h.fabric), weave: fill(cur.weave, h.weave),
+    bodyColour: fill(cur.bodyColour, h.bodyColour), occasion: fill(cur.occasion, h.occasion),
+    priceCents: cur.priceCents <= 100 && h.priceCents ? h.priceCents : cur.priceCents,
+  };
+  if (next.type === cur.type && next.fabric === cur.fabric && next.weave === cur.weave && next.bodyColour === cur.bodyColour
+    && next.occasion === cur.occasion && next.priceCents === cur.priceCents) return false;
+  // Direct update (keeps needs_review = 1: the owner still checks the piece).
+  if (!(await wrote(db.prepare(`UPDATE sarees SET type = ?2, fabric = ?3, weave = ?4, body_colour = ?5, occasion = ?6, price_cents = ?7,
+    version = version + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?1 AND version = ?8 RETURNING 1`)
+    .bind(id, next.type, next.fabric, next.weave, next.bodyColour, next.occasion, next.priceCents, cur.version)))) return false;
+  await audit(db, { actor, action: "saree.reread_caption", target: id });
+  return true;
 }

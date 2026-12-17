@@ -169,8 +169,8 @@ test("Instagram import: drafts from an export folder, photos and reel frame, ski
   await expect(page.getByText("Imported with 3 photos.")).toHaveCount(1); // reel: three stills
 
   await page.goto("/inventory?source=instagram&review=1");
-  await expect(page.locator("tbody tr")).toHaveCount(3);
-  await page.getByRole("link", { name: /^SY-IG-/ }).first().click();
+  await expect(page.locator(".inv-item")).toHaveCount(3);
+  await page.locator(".inv-title a").first().click();
   await expect(page.getByText("Imported from Instagram, needs review.")).toBeVisible();
   await expect(page.locator('input[name="to"][value="available"]')).toHaveCount(0);
   const refused = await page.evaluate(async () => (await fetch(location.pathname, { method: "POST", body: new URLSearchParams({ intent: "status", to: "available" }) })).text());
@@ -181,6 +181,65 @@ test("Instagram import: drafts from an export folder, photos and reel frame, ski
   await page.goto("/inventory/instagram");
   await page.locator("#ig-folder").setInputFiles(folder);
   await expect(page.getByText("3 posts found: 0 new, 3 already imported.")).toBeVisible();
+});
+
+test("review queue: select all, quick edits, approve and publish, placeholders refused, hide", async ({ page }) => {
+  await as(page, "owner");
+  await page.goto("/inventory?source=instagram&review=1");
+  const items = page.locator(".inv-item");
+  await expect(items).toHaveCount(3);
+  const bar = page.locator("[data-bulkbar]");
+  await expect(bar).toBeHidden(); // nothing selected yet
+  await page.getByLabel("Select all on this page").check();
+  await expect(page.locator("[data-picked]")).toHaveText("3 selected");
+  await expect(bar).toBeVisible();
+  await page.getByLabel("Select all on this page").uncheck();
+  await expect(bar).toBeHidden();
+
+  // Row 1: real values -> approved and published. Editing a field ticks the row by itself.
+  const first = items.nth(0);
+  await first.getByLabel("Price (S$)").fill("250.00");
+  for (const name of ["type", "fabric", "bodyColour"]) {
+    await first.locator(`select[name$=".${name}"]`).evaluate((el: HTMLSelectElement) => {
+      el.value = [...el.options].map((o) => o.value).find((v) => v && v !== "To confirm") ?? "";
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+  await expect(first.locator("input[data-pick]")).toBeChecked();
+  await page.getByRole("button", { name: "Approve and publish" }).click();
+  await expect(page.getByText("1 of 1 approved and published.")).toBeVisible();
+  await expect(items).toHaveCount(2);
+
+  // Row with the S$1.00 placeholder price is refused with a reason.
+  await items.nth(0).getByLabel("Price (S$)").fill("1.00");
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(page.getByText("0 of 1 approved.")).toBeVisible();
+  await expect(page.getByText(/placeholder|To confirm/).first()).toBeVisible();
+
+  // Hide a non-saree post.
+  await items.nth(1).locator("input[data-pick]").check();
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "Hide" }).click();
+  await expect(page.getByText("1 of 1 hidden.")).toBeVisible();
+  await page.goto("/inventory?status=withdrawn");
+  await expect(page.locator(".inv-item")).toHaveCount(1);
+});
+
+test("status changes and hold releases report success (D1 counts trigger rows too)", async ({ page }) => {
+  await as(page, "owner");
+  await page.goto("/inventory/DEMO0000000000000000000006");
+  await page.getByRole("button", { name: "Publish (available)" }).click();
+  await expect(page.getByText("Status updated.")).toBeVisible();
+  await expect(page.locator(".badge.available").first()).toBeVisible();
+
+  await page.goto("/inventory/DEMO0000000000000000000002"); // available, in Singapore
+  await page.getByLabel("Hours").selectOption("2");
+  await page.getByRole("button", { name: "Hold", exact: true }).click();
+  await expect(page.getByText("Piece held.")).toBeVisible();
+  await page.goto("/holds");
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "Release" }).first().click();
+  await expect(page.getByText("Hold released.")).toBeVisible();
 });
 
 test("step-up codes cannot be guessed: the 6th wrong try in 15 minutes is refused", async ({ page }) => {

@@ -1,6 +1,6 @@
 /** Customer accounts, sessions, passkeys, wishlist, addresses, consents, export and erasure (PDPA). */
 import { randomId, randomToken, sha256Hex } from "@sy/shared";
-import { addMinutes, nowIso, type Db } from "./db.ts";
+import { addMinutes, nowIso, wrote, type Db } from "./db.ts";
 import { audit } from "./audit.ts";
 
 export const SESSION_DAYS = 30;
@@ -107,8 +107,7 @@ export async function removePasskey(db: Db, customerId: string, id: string): Pro
   const n = await db.prepare("SELECT count(*) AS n FROM passkeys WHERE customer_id = ?").bind(customerId).first<{ n: number }>();
   const c = await getCustomer(db, customerId);
   if ((n?.n ?? 0) <= 1 && !c?.googleSub) return false; // never lock someone out
-  const r = await db.prepare("DELETE FROM passkeys WHERE id = ? AND customer_id = ?").bind(id, customerId).run();
-  return r.meta.changes === 1;
+  return wrote(db.prepare("DELETE FROM passkeys WHERE id = ? AND customer_id = ? RETURNING 1").bind(id, customerId));
 }
 
 // ───────── Wishlist ─────────

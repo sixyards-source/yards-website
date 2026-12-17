@@ -1,4 +1,5 @@
 ---
+import { label } from "../../lib/labels.ts";
 import Admin from "../../layouts/Admin.astro";
 import SareeForm from "../../components/SareeForm.astro";
 import { env } from "cloudflare:workers";
@@ -94,7 +95,7 @@ const next = SAREE_TRANSITIONS[saree.status].filter((s) => s !== "reserved" && !
 const LABEL: Partial<Record<SareeStatus, string>> = { available: "Publish (available)", coming_soon: "Publish as coming soon", withdrawn: "Withdraw", returned: "Mark returned" };
 ---
 <Admin title={`${saree.sku} · ${saree.title}`} error={error}>
-  <p class="actions"><span class:list={["badge", saree.status]}>{saree.status}</span><span class="muted small">Updated {dmy(saree.updatedAt)}</span>
+  <p class="actions"><span class:list={["badge", saree.status]}>{label(saree.status)}</span><span class="muted small">Updated {dmy(saree.updatedAt)}</span>
     {saree.publishedAt && ["available", "reserved", "sold", "coming_soon"].includes(saree.status) && <span class="small mono">/saree/{saree.slug}</span>}</p>
 
   {canWrite && next.length > 0 && (

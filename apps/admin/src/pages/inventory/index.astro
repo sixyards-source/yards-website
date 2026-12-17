@@ -1,33 +1,166 @@
 ---
 import Admin from "../../layouts/Admin.astro";
 import { env } from "cloudflare:workers";
-import { listAdmin } from "@sy/db";
-import { formatSGD, cents, SAREE_STATUSES } from "@sy/shared";
-import { guard, allowed, dmy } from "../../lib/guard.ts";
+import { listAdmin, listAttributes, inventoryCounts, approveDraft, rereadCaption, setSareeStatus, TO_CONFIRM, type QuickEdit } from "@sy/db";
+import { formatSGD, cents, parseSGD, isId, readForm, SAREE_STATUSES } from "@sy/shared";
+import { guard, allowed, dmy, errText } from "../../lib/guard.ts";
+import { label } from "../../lib/labels.ts";
+
 const g = guard(Astro, "inventory.read"); if (g) return g;
-const status = (SAREE_STATUSES as readonly string[]).includes(Astro.url.searchParams.get("status") ?? "") ? Astro.url.searchParams.get("status") ?? "" : "";
-const q = (Astro.url.searchParams.get("q") ?? "").slice(0, 60);
-const source = Astro.url.searchParams.get("source") === "instagram" ? "instagram" : "";
-const review = Astro.url.searchParams.get("review") === "1";
-const rows = await listAdmin(env.DB, { status, q, source, review, limit: 200 });
+const canWrite = allowed(Astro, "inventory.write");
+const sp = Astro.url.searchParams;
+const status = (SAREE_STATUSES as readonly string[]).includes(sp.get("status") ?? "") ? sp.get("status") ?? "" : "";
+const q = (sp.get("q") ?? "").slice(0, 60);
+const source = sp.get("source") === "instagram" ? "instagram" : "";
+const review = sp.get("review") === "1";
+const PAGE = review ? 25 : 50;
+const page = Math.max(1, Math.min(100, Number.parseInt(sp.get("page") ?? "1", 10) || 1));
+
+// ───────── Bulk actions ─────────
+let summary: string | null = null;
+let skipped: string[] = [];
+if (Astro.request.method === "POST") {
+  const w = guard(Astro, "inventory.write"); if (w) return w;
+  const fd = await readForm(Astro.request);
+  const ids = fd.getAll("ids").filter((v): v is string => typeof v === "string" && isId(v)).slice(0, 100);
+  const act = String(fd.get("bulk") ?? "");
+  const actor = Astro.locals.staff.id;
+  const str = (k: string) => { const v = fd.get(k); return typeof v === "string" ? v.trim() : undefined; };
+  let done = 0;
+  if (!ids.length) summary = "Tick at least one piece first.";
+  else {
+    for (const id of ids) {
+      try {
+        if (act === "approve" || act === "publish" || act === "coming") {
+          const edits: QuickEdit = {};
+          const price = str(`${id}.price`);
+          if (price) { try { edits.priceCents = parseSGD(price); } catch { skipped.push(`${id}: price "${price}" is not a S$ amount`); continue; } }
+          for (const k of ["title", "type", "fabric", "bodyColour", "occasion"] as const) { const v = str(`${id}.${k}`); if (v !== undefined) edits[k] = v; }
+          const why = await approveDraft(env.DB, actor, id, edits, act === "publish" ? "available" : act === "coming" ? "coming_soon" : "");
+          if (why) skipped.push(`${str(`${id}.sku`) ?? id}: ${why}`); else done++;
+        } else if (act === "reread") {
+          if (await rereadCaption(env.DB, actor, id)) done++;
+        } else if (act === "hide") {
+          await setSareeStatus(env.DB, actor, id, "withdrawn", "bulk hide");
+          done++;
+        }
+      } catch (e) {
+        skipped.push(`${str(`${id}.sku`) ?? id}: ${errText(e)}`);
+      }
+    }
+    const verb = { approve: "approved", publish: "approved and published", coming: "approved as Coming soon", reread: "updated from their captions", hide: "hidden" }[act] ?? "changed";
+    summary = `${done} of ${ids.length} ${verb}.${skipped.length ? ` ${skipped.length} skipped (see below).` : ""}`;
+  }
+}
+
+const rows = await listAdmin(env.DB, { status, q, source, review, limit: PAGE + 1, offset: (page - 1) * PAGE });
+const more = rows.length > PAGE;
+const shown = rows.slice(0, PAGE);
+const counts = await inventoryCounts(env.DB);
+const attrs = review ? await listAttributes(env.DB) : [];
+const of = (kind: string) => attrs.filter((a) => a.kind === kind).map((a) => a.value);
+const lists = { type: of("type"), fabric: of("fabric"), bodyColour: of("body_colour"), occasion: of("occasion") };
+
+const link = (over: Record<string, string>) => {
+  const p = new URLSearchParams({ ...(q ? { q } : {}), ...(status ? { status } : {}), ...(source ? { source } : {}), ...(review ? { review: "1" } : {}), ...over });
+  for (const [k, v] of [...p]) if (!v) p.delete(k);
+  return `/inventory${p.size ? `?${p}` : ""}`;
+};
+const chips: { href: string; text: string; n: number; on: boolean }[] = [
+  { href: "/inventory", text: "All", n: counts.all ?? 0, on: !status && !review },
+  { href: "/inventory?review=1", text: "Needs review", n: counts.review ?? 0, on: review && !status },
+  ...(["draft", "available", "coming_soon", "reserved", "sold", "withdrawn"] as const).map((s) => ({ href: `/inventory?status=${s}`, text: label(s), n: counts[s] ?? 0, on: status === s && !review })),
+].filter((c) => c.n > 0 || c.on || c.text === "All");
 ---
 <Admin title="Inventory">
-  <form method="get" class="card row">
-    <div><label for="q">Search SKU or title</label><input id="q" name="q" value={q} /></div>
-    <div><label for="status">Status</label><select id="status" name="status"><option value="">All</option>{SAREE_STATUSES.map((s) => <option selected={s === status}>{s}</option>)}</select></div>
-    <div><label for="source">Added from</label><select id="source" name="source"><option value="">Anywhere</option><option value="instagram" selected={source === "instagram"}>Instagram import</option></select></div>
-    <label class="check"><input type="checkbox" name="review" value="1" checked={review} /> Needs review only</label>
-    <div class="actions"><button class="btn outline" type="submit">Filter</button></div>
+  {canWrite && (
+    <p class="actions toolbar">
+      <a class="btn" href="/inventory/new">Add a saree</a>
+      <a class="btn outline" href="/inventory/instagram">Import from Instagram</a>
+      <span class="small"><a href="/inventory/import">Import CSV</a> · <a href="/inventory/attributes">Attributes</a></span>
+    </p>
+  )}
+
+  <nav class="chips" aria-label="Filter by status">
+    {chips.map((c) => <a class="chip" href={c.href} aria-current={c.on ? "page" : undefined}>{c.text} <span class="count">{c.n}</span></a>)}
+  </nav>
+
+  <form method="get" class="search">
+    {status && <input type="hidden" name="status" value={status} />}
+    {review && <input type="hidden" name="review" value="1" />}
+    <label class="visually-hidden" for="q">Search SKU or title</label>
+    <input id="q" name="q" type="search" value={q} placeholder="Search SKU or title" />
+    <label class="visually-hidden" for="source">Added from</label>
+    <select id="source" name="source"><option value="">From anywhere</option><option value="instagram" selected={source === "instagram"}>From Instagram</option></select>
+    <button class="btn outline" type="submit">Search</button>
   </form>
-  {allowed(Astro, "inventory.write") && <p class="actions"><a class="btn" href="/inventory/new">Add a saree</a><a class="btn outline" href="/inventory/import">Import CSV</a><a class="btn outline" href="/inventory/instagram">Import from Instagram</a><a class="btn outline" href="/inventory/attributes">Attributes</a></p>}
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>SKU</th><th>Title</th><th>Price</th><th>Status</th><th>Where</th><th>Photos</th><th>Updated</th></tr></thead>
-      <tbody>{rows.map((r) => (
-        <tr><td><a href={`/inventory/${r.id}`}>{r.sku}</a></td><td>{r.title}</td><td>{formatSGD(cents(r.priceCents))}</td>
-          <td><span class:list={["badge", r.status]}>{r.status}</span>{r.needsReview === 1 && <> <span class="badge review">needs review</span></>}</td><td>{r.location}</td><td>{r.photoCount}</td><td class="small">{dmy(r.updatedAt)}</td></tr>
-      ))}</tbody>
-    </table>
-  </div>
-  {rows.length === 0 && <p class="muted">No pieces match.</p>}
+
+  {summary && <p class:list={[skipped.length ? "error" : "flash"]} role="status">{summary}</p>}
+  {skipped.length > 0 && <details class="card" open><summary>Skipped pieces</summary><ul class="small">{skipped.map((s) => <li>{s}</li>)}</ul></details>}
+
+  {review && canWrite && shown.length > 0 && (
+    <p class="hint">Fix anything marked “{TO_CONFIRM}” and any S$1.00 placeholder price, tick the pieces, then <strong>Approve</strong> (stays hidden) or <strong>Approve and publish</strong>. Open a piece to change photos or other details.</p>
+  )}
+
+  {shown.length === 0 ? <p class="empty card">No pieces match. {(q || status || review || source) && <a href="/inventory">Show all</a>}</p> : (
+    <form method="post" id="bulk" data-bulk>
+      {canWrite && (
+        <div class="inv-head">
+          <label class="check"><input type="checkbox" data-pick-all /> Select all on this page</label>
+          <span class="small muted" data-picked aria-live="polite">0 selected</span>
+        </div>
+      )}
+      <ul class:list={["inv", { review }]}>
+        {shown.map((r) => (
+          <li class="inv-item">
+            {canWrite && <input type="checkbox" name="ids" value={r.id} aria-label={`Select ${r.sku}`} data-pick />}
+            <input type="hidden" name={`${r.id}.sku`} value={r.sku} />
+            <a class="inv-thumb" href={`/inventory/${r.id}`} tabindex="-1" aria-hidden="true">
+              {r.cover ? <img src={`/img/${r.cover}`} alt="" width="72" height="96" loading="lazy" /> : <span class="nophoto">No photo</span>}
+            </a>
+            <div class="inv-main">
+              <p class="inv-title"><a href={`/inventory/${r.id}`}>{r.title}</a></p>
+              <p class="small muted">{r.sku} · {r.photoCount} photo{r.photoCount === 1 ? "" : "s"} · {r.location} · updated {dmy(r.updatedAt)}</p>
+              <p class="badges"><span class:list={["badge", r.status]}>{label(r.status)}</span>{r.needsReview === 1 && <span class="badge review">Needs review</span>}</p>
+              {review && canWrite ? (
+                <div class="quick">
+                  <label>Price (S$)<input name={`${r.id}.price`} inputmode="decimal" value={(r.priceCents / 100).toFixed(2)} class:list={[{ warn: r.priceCents <= 100 }]} /></label>
+                  {(["type", "fabric", "bodyColour", "occasion"] as const).map((k) => (
+                    <label>{k === "bodyColour" ? "Colour" : k[0]?.toUpperCase() + k.slice(1)}
+                      <select name={`${r.id}.${k}`} class:list={[{ warn: r[k] === TO_CONFIRM }]}>
+                        {k === "occasion" && <option value="" selected={!r[k]}>—</option>}
+                        {!lists[k].includes(r[k]) && r[k] && <option value={r[k]} selected>{r[k]}</option>}
+                        {lists[k].map((v) => <option value={v} selected={v === r[k]}>{v}</option>)}
+                      </select>
+                    </label>
+                  ))}
+                </div>
+              ) : <p class="inv-price">{formatSGD(cents(r.priceCents))}</p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      {canWrite && (
+        <div class="bulkbar" role="region" aria-label="Actions for selected pieces" data-bulkbar hidden>
+          <span class="small"><strong data-picked-n>0</strong> selected</span>
+          <div class="actions">
+            <button class="btn" name="bulk" value="publish" type="submit">Approve and publish</button>
+            <button class="btn outline" name="bulk" value="approve" type="submit">Approve</button>
+            <button class="btn outline" name="bulk" value="coming" type="submit">Coming soon</button>
+            {review && <button class="btn outline" name="bulk" value="reread" type="submit" title="Fill fields still “To confirm” from each saved caption, using your current attribute lists">Re-read captions</button>}
+            <button class="btn danger" name="bulk" value="hide" type="submit" data-confirm="Hide the selected pieces? Hidden pieces cannot be shown again (use this for posts that are not sarees).">Hide</button>
+          </div>
+        </div>
+      )}
+    </form>
+  )}
+
+  {(page > 1 || more) && (
+    <nav class="pager actions" aria-label="Pages">
+      {page > 1 && <a class="btn outline" href={link({ page: String(page - 1) })}>← Previous</a>}
+      <span class="small muted">Page {page}</span>
+      {more && <a class="btn outline" href={link({ page: String(page + 1) })}>Next →</a>}
+    </nav>
+  )}
 </Admin>

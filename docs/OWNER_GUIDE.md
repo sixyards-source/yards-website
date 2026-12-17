@@ -36,3 +36,4 @@ Sign in at `admin.sixyards.store` with your Access email. Owner-only screens (co
 ## Never
 Share admin access outside Access; paste customer details into chats with tools; change prices on a reserved piece.
 - Sign out: top right of every admin page. It ends the admin session and the Cloudflare Access login on that device.
+- Reviewing many pieces: Inventory → Needs review. Fix price, type, fabric, colour and occasion right in the list (fields still "To confirm" or at S$1.00 are outlined), tick pieces (or Select all on this page), then Approve and publish, Approve (stays hidden), Coming soon, Re-read captions (after adding words to Attributes) or Hide (for posts that are not sarees; cannot be undone).

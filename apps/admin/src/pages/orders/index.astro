@@ -1,4 +1,5 @@
 ---
+import { label } from "../../lib/labels.ts";
 import Admin from "../../layouts/Admin.astro";
 import { env } from "cloudflare:workers";
 import { adminOrders } from "@sy/db";
@@ -13,7 +14,7 @@ const pii = allowed(Astro, "customers.pii.read");
 <Admin title="Orders">
   <form method="get" class="actions">
     <label class="visually-hidden" for="status">Status</label>
-    <select id="status" name="status" class="narrow"><option value="">All</option>{ORDER_STATUSES.map((s) => <option selected={s === status}>{s}</option>)}</select>
+    <select id="status" name="status" class="narrow"><option value="">All</option>{ORDER_STATUSES.map((s) => <option value={s} selected={s === status}>{label(s)}</option>)}</select>
     <button class="btn outline" type="submit">Show</button>
     {allowed(Astro, "orders.write") && <a class="btn" href="/orders/new">Manual order</a>}
   </form>
@@ -22,7 +23,7 @@ const pii = allowed(Astro, "customers.pii.read");
     <tbody>{rows.map((o) => (
       <tr>
         <td><a href={`/orders/${o.id}`}>#{o.number}</a></td>
-        <td><span class:list={["badge", o.status]}>{o.status}</span>{o.customerSaysPaidAt && o.status === "pending_payment" && <><br /><strong class="small">Says paid {dmy(o.customerSaysPaidAt)}</strong></>}</td>
+        <td><span class:list={["badge", o.status]}>{label(o.status)}</span>{o.customerSaysPaidAt && o.status === "pending_payment" && <><br /><strong class="small">Says paid {dmy(o.customerSaysPaidAt)}</strong></>}</td>
         <td>{formatSGD(cents(o.totalCents))}</td><td class="mono">{o.payReference}</td>
         <td>{pii ? o.contactName : mask(o.contactName)}<br /><span class="small muted">{o.source}</span></td>
         <td class="small">{dmy(o.createdAt)}</td><td class="small">{o.status === "pending_payment" ? dmy(o.payExpiresAt) : ""}</td>
