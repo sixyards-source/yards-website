@@ -1,0 +1,16 @@
+---
+/** Sign out: ends the admin session here, then Cloudflare Access ends its own login (its /cdn-cgi/access/logout page). */
+import { env } from "cloudflare:workers";
+import { endStaffSession } from "@sy/db";
+import { cookieName, setCookie } from "@sy/shared";
+
+if (Astro.request.method !== "POST") return Astro.redirect("/", 303);
+const { staff, sessionToken } = Astro.locals;
+await endStaffSession(env.DB, staff.id, sessionToken);
+const secure = Astro.url.protocol === "https:";
+const dev = env.ENVIRONMENT === "dev";
+const res = new Response(null, { status: 303, headers: { location: dev ? "/?ok=signedout" : "/cdn-cgi/access/logout", "cache-control": "no-store" } });
+res.headers.append("set-cookie", setCookie(cookieName("sy_admin", secure), "", { maxAge: 0, secure, sameSite: "Strict" }));
+if (dev) res.headers.append("set-cookie", setCookie("sy_dev_as", "", { maxAge: 0, secure: false }));
+return res;
+---

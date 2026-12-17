@@ -41,7 +41,9 @@ const ok = flash(Astro);
     <header class="top">
       <strong>Six Yards admin</strong>
       {env.ENVIRONMENT !== "production" && <span class="env">{env.ENVIRONMENT}</span>}
-      <span class="who">{staff.email} · {staff.role}</span>
+      <span class="who">{staff.email} · {staff.role}
+        <form method="post" action="/logout" class="signout"><button class="btn outline small" type="submit">Sign out</button></form>
+      </span>
     </header>
     <div class="layout">
       <nav class="side" aria-label="Admin">

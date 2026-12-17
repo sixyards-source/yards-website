@@ -35,3 +35,4 @@ Sign in at `admin.sixyards.store` with your Access email. Owner-only screens (co
 
 ## Never
 Share admin access outside Access; paste customer details into chats with tools; change prices on a reserved piece.
+- Sign out: top right of every admin page. It ends the admin session and the Cloudflare Access login on that device.

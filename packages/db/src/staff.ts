@@ -49,6 +49,12 @@ export async function staffSession(db: Db, staffId: string, token: string | unde
   return { token: t, steppedUpUntil: null, fresh: true };
 }
 
+/** Sign out: drops this admin session (and with it any step-up). Access is signed out separately by the browser redirect. */
+export async function endStaffSession(db: Db, staffId: string, token: string): Promise<void> {
+  await db.prepare("DELETE FROM staff_sessions WHERE token_hash = ? AND staff_id = ?").bind(await sha256Hex(token), staffId).run();
+  await audit(db, { actor: staffId, action: "staff.signout", target: staffId });
+}
+
 const STEP_UP_MINUTES = 15;
 export async function markSteppedUp(db: Db, staffId: string, token: string): Promise<void> {
   await db.prepare("UPDATE staff_sessions SET stepped_up_until = ? WHERE token_hash = ? AND staff_id = ?")

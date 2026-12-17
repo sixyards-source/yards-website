@@ -14,7 +14,8 @@ a { color: var(--brand); }
 .skip { position: absolute; left: -9999px; } .skip:focus { left: 8px; top: 8px; background: var(--surface); padding: 8px; z-index: 10; }
 .top { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: space-between; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
 .top strong { font-size: 1.05rem; }
-.who { font-size: .875rem; color: var(--muted); }
+.who { font-size: .875rem; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.signout { display: inline; margin: 0; }
 .env { font-size: .75rem; padding: 2px 8px; border-radius: 99px; background: var(--warn); color: #fff; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr); }
 nav.side ul { list-style: none; margin: 0; padding: 8px; display: flex; gap: 4px; overflow-x: auto; }

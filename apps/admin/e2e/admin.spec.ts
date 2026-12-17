@@ -114,6 +114,18 @@ test("settings and team need step-up and keep one owner", async ({ page }) => {
   await expect(page.getByText("Saved.")).toBeVisible();
 });
 
+test("Sign out ends the admin session, so step-up is needed again", async ({ page }) => {
+  await as(page, "owner");
+  await page.goto("/settings");
+  await stepUp(page);
+  await expect(page).toHaveURL(/\/settings/);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByText("Signed out.")).toBeVisible(); // in production this goes to Cloudflare Access sign-out
+  await page.goto("/settings");
+  await expect(page).toHaveURL(/\/stepup/);
+  expect((await page.request.get("/logout", { maxRedirects: 0 })).status()).toBe(303); // GET does nothing
+});
+
 test("admin pages do not scroll sideways on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await as(page, "owner");
@@ -153,7 +165,8 @@ test("Instagram import: drafts from an export folder, photos and reel frame, ski
   await page.getByRole("button", { name: "Import selected" }).click();
   await expect(page.getByText(/^Done: 3 imported/)).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText("Imported with 2 photos.")).toBeVisible();
-  await expect(page.getByText("Imported with 1 photos.")).toHaveCount(2); // single post and the reel's still frame
+  await expect(page.getByText("Imported with 1 photos.")).toHaveCount(1); // single-photo post
+  await expect(page.getByText("Imported with 3 photos.")).toHaveCount(1); // reel: three stills
 
   await page.goto("/inventory?source=instagram&review=1");
   await expect(page.locator("tbody tr")).toHaveCount(3);

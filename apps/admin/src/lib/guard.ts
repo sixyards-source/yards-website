@@ -33,7 +33,7 @@ const FLASH: Record<string, string> = {
   saved: "Saved.", created: "Created.", imported: "Import complete.", paid: "Payment confirmed. The pieces are now sold.",
   rejected: "Order cancelled and pieces released.", extended: "Hold extended.", status: "Status updated.", refunded: "Refund recorded.",
   held: "Piece held.", released: "Hold released.", photo: "Photo added.", removed: "Removed.", stepped: "Verified for 15 minutes.",
-  reversed: "Order reversed. Pieces marked returned for inspection.", merged: "Customers merged.", published: "Published.",
+  reversed: "Order reversed. Pieces marked returned for inspection.", merged: "Customers merged.", published: "Published.", signedout: "Signed out.",
 };
 
 export const flash = (Astro: AstroGlobal): string | null => FLASH[Astro.url.searchParams.get("ok") ?? ""] ?? null;

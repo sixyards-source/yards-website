@@ -158,18 +158,27 @@ function init(el: HTMLElement) {
     let failed = 0;
     for (const [i, file] of r.files.entries()) {
       if (!file) { failed++; continue; }
+      let sources: File[];
       try {
-        const source = r.post.media[i]?.kind === "video" ? await videoFrame(file) : file;
-        const webp = await toWebp(source);
-        const fd = new FormData();
-        fd.set("intent", "photo");
-        fd.set("alt", `${r.hints.title || "Saree"} – photo ${done + 1}`.slice(0, 200));
-        fd.set("photo", new File([webp], "photo.webp", { type: "image/webp" }));
-        const up = await fetch(`/inventory/${encodeURIComponent(out.id)}`, { method: "POST", body: fd });
-        if (up.ok && up.url.includes("ok=photo")) done++;
-        else failed++;
+        sources = r.post.media[i]?.kind === "video" ? await videoFrames(file) : [file];
       } catch {
         failed++;
+        continue;
+      }
+      for (const source of sources) {
+        if (done >= MAX_PHOTOS) break;
+        try {
+          const webp = await toWebp(source);
+          const fd = new FormData();
+          fd.set("intent", "photo");
+          fd.set("alt", `${r.hints.title || "Saree"} – photo ${done + 1}`.slice(0, 200));
+          fd.set("photo", new File([webp], "photo.webp", { type: "image/webp" }));
+          const up = await fetch(`/inventory/${encodeURIComponent(out.id)}`, { method: "POST", body: fd });
+          if (up.ok && up.url.includes("ok=photo")) done++;
+          else failed++;
+        } catch {
+          failed++;
+        }
       }
     }
     return { done, failed };
@@ -178,8 +187,9 @@ function init(el: HTMLElement) {
 
 const timeout = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
 
-/** One still picture from a reel, about a third of the way in (the opening frame is often a title card). */
-async function videoFrame(file: File): Promise<File> {
+/** Three still pictures from a reel, at 20 %, 50 % and 80 % of its length (the opening frame is often a title card). */
+const FRAME_AT = [0.2, 0.5, 0.8];
+async function videoFrames(file: File): Promise<File[]> {
   const url = URL.createObjectURL(file);
   try {
     const v = document.createElement("video");
@@ -188,17 +198,23 @@ async function videoFrame(file: File): Promise<File> {
     v.preload = "auto";
     v.src = url;
     await timeout(new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error("video")); }), 20_000);
-    v.currentTime = Math.min(2, (Number.isFinite(v.duration) ? v.duration : 3) / 3);
-    await timeout(new Promise((res) => { v.onseeked = res; }), 20_000);
+    const length = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 3;
     const c = document.createElement("canvas");
     c.width = v.videoWidth;
     c.height = v.videoHeight;
     const ctx = c.getContext("2d");
     if (!ctx || !c.width) throw new Error("frame");
-    ctx.drawImage(v, 0, 0);
-    const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/png"));
-    if (!blob) throw new Error("frame");
-    return new File([blob], "frame.png", { type: "image/png" });
+    const out: File[] = [];
+    for (const [n, at] of FRAME_AT.entries()) {
+      const seeked = new Promise((res) => { v.onseeked = res; });
+      v.currentTime = length * at;
+      await timeout(seeked, 20_000);
+      ctx.drawImage(v, 0, 0);
+      const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/png"));
+      if (blob) out.push(new File([blob], `frame-${n + 1}.png`, { type: "image/png" }));
+    }
+    if (!out.length) throw new Error("frame");
+    return out;
   } finally {
     URL.revokeObjectURL(url);
   }
